@@ -1,0 +1,218 @@
+from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsRectItem, QGraphicsPixmapItem, QGraphicsItem
+from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QMouseEvent, QWheelEvent, QTransform
+from PySide6.QtCore import Qt, Signal, QRectF
+from app.map_model import MapModel, MapObject
+from app.tools import ToolManager, ToolType
+from app.tile_palette import TilePaletteWidget
+
+
+class CanvasView(QGraphicsView):
+    cursor_moved = Signal(int, int)
+    zoom_changed = Signal(int)
+    object_selected = Signal(object)
+    map_modified = Signal(list)
+
+    def __init__(self, map_model: MapModel, tool_manager: ToolManager, palette: TilePaletteWidget, parent=None):
+        super().__init__(parent)
+        self.map_model = map_model
+        self.tool_manager = tool_manager
+        self.palette = palette
+
+        self.scene = QGraphicsScene(self)
+        self.setScene(self.scene)
+
+        self.zoom_level: float = 1.0
+        self.grid_visible: bool = True
+        self.is_panning: bool = False
+        self.pan_start_pos = None
+
+        self.drag_start_grid = None
+        self.preview_rect_item = None
+        self.hover_rect_item = None
+
+        self.current_stroke_changes = []
+
+        self.setMouseTracking(True)
+        self.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+
+        self.redraw_scene()
+
+    def redraw_scene(self):
+        self.scene.clear()
+        ts = self.map_model.tile_size
+        mw_px = self.map_model.width * ts
+        mh_px = self.map_model.height * ts
+
+        self.scene.setSceneRect(0, 0, mw_px, mh_px)
+
+        bg = self.scene.addRect(0, 0, mw_px, mh_px, QPen(Qt.PenStyle.NoPen), QBrush(QColor("#1e1e1e")))
+        bg.setZValue(-100)
+
+        for layer in self.map_model.layers:
+            if not layer.visible:
+                continue
+            grid = self.map_model.grid_data.get(layer.id, [])
+            for gy in range(self.map_model.height):
+                for gx in range(self.map_model.width):
+                    tile_id = grid[gy][gx]
+                    if tile_id >= 0:
+                        pm = self.palette.get_tile_pixmap(tile_id)
+                        if pm:
+                            pix_item = self.scene.addPixmap(pm)
+                            pix_item.setPos(gx * ts, gy * ts)
+
+        for obj in self.map_model.objects:
+            if not obj.visible:
+                continue
+            item = QGraphicsRectItem(0, 0, obj.width, obj.height)
+            item.setPos(obj.x, obj.y)
+            item.setRotation(obj.rotation)
+            item.setPen(QPen(QColor("#ffffff"), 2))
+            item.setBrush(QBrush(QColor(obj.color)))
+            item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+            item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+            item.setData(0, obj.id)
+            self.scene.addItem(item)
+
+        if self.grid_visible:
+            grid_pen = QPen(QColor(255, 255, 255, 40), 1)
+            for x in range(0, mw_px + 1, ts):
+                self.scene.addLine(x, 0, x, mh_px, grid_pen)
+            for y in range(0, mh_px + 1, ts):
+                self.scene.addLine(0, y, mw_px, y, grid_pen)
+
+        self.hover_rect_item = self.scene.addRect(0, 0, ts, ts, QPen(QColor(255, 255, 0, 180), 2))
+        self.hover_rect_item.setZValue(1000)
+
+    def mouseMoveEvent(self, event: QMouseEvent):
+        super().mouseMoveEvent(event)
+        scene_pos = self.mapToScene(event.pos())
+        ts = self.map_model.tile_size
+
+        gx = int(scene_pos.x() // ts)
+        gy = int(scene_pos.y() // ts)
+
+        if self.map_model.is_valid_coord(gx, gy):
+            self.cursor_moved.emit(gx, gy)
+            if self.hover_rect_item:
+                self.hover_rect_item.setPos(gx * ts, gy * ts)
+
+        if self.is_panning and self.pan_start_pos:
+            delta = event.pos() - self.pan_start_pos
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - delta.x())
+            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - delta.y())
+            self.pan_start_pos = event.pos()
+            return
+
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            tool = self.tool_manager.active_tool
+            if tool == ToolType.PENCIL:
+                self._apply_tile_at(gx, gy, self.palette.selected_tile_id)
+            elif tool == ToolType.ERASER:
+                self._apply_tile_at(gx, gy, -1)
+            elif tool == ToolType.RECTANGLE and self.drag_start_grid:
+                sx, sy = self.drag_start_grid
+                x1, x2 = min(sx, gx), max(sx, gx)
+                y1, y2 = min(sy, gy), max(sy, gy)
+                if self.preview_rect_item:
+                    self.scene.removeItem(self.preview_rect_item)
+                self.preview_rect_item = self.scene.addRect(
+                    x1 * ts, y1 * ts, (x2 - x1 + 1) * ts, (y2 - y1 + 1) * ts,
+                    QPen(QColor(0, 255, 255, 200), 2), QBrush(QColor(0, 255, 255, 50))
+                )
+
+    def mousePressEvent(self, event: QMouseEvent):
+        scene_pos = self.mapToScene(event.pos())
+        ts = self.map_model.tile_size
+        gx = int(scene_pos.x() // ts)
+        gy = int(scene_pos.y() // ts)
+
+        if event.button() == Qt.MouseButton.MiddleButton or self.tool_manager.active_tool == ToolType.PAN:
+            self.is_panning = True
+            self.pan_start_pos = event.pos()
+            return
+
+        if event.button() == Qt.MouseButton.LeftButton:
+            layer = self.map_model.get_layer_by_id(self.map_model.active_layer_id)
+            if layer and (layer.locked or not layer.visible):
+                super().mousePressEvent(event)
+                return
+
+            tool = self.tool_manager.active_tool
+            self.current_stroke_changes = []
+
+            if tool == ToolType.PENCIL:
+                self._apply_tile_at(gx, gy, self.palette.selected_tile_id)
+            elif tool == ToolType.ERASER:
+                self._apply_tile_at(gx, gy, -1)
+            elif tool == ToolType.RECTANGLE:
+                self.drag_start_grid = (gx, gy)
+            elif tool == ToolType.BUCKET:
+                changes = self.map_model.flood_fill(self.map_model.active_layer_id, gx, gy, self.palette.selected_tile_id)
+                if changes:
+                    full_changes = [(c[0], c[1], c[2], self.palette.selected_tile_id) for c in changes]
+                    self.map_modified.emit(full_changes)
+                    self.redraw_scene()
+            elif tool == ToolType.ADD_OBJECT:
+                new_obj = MapObject(name="Obiekt", x=scene_pos.x(), y=scene_pos.y(), layer_id=self.map_model.active_layer_id)
+                self.map_model.add_object(new_obj)
+                self.redraw_scene()
+                self.object_selected.emit(new_obj)
+
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent):
+        super().mouseReleaseEvent(event)
+        if event.button() == Qt.MouseButton.MiddleButton or self.tool_manager.active_tool == ToolType.PAN:
+            self.is_panning = False
+
+        if event.button() == Qt.MouseButton.LeftButton:
+            tool = self.tool_manager.active_tool
+            if tool in (ToolType.PENCIL, ToolType.ERASER) and self.current_stroke_changes:
+                self.map_modified.emit(self.current_stroke_changes)
+                self.current_stroke_changes = []
+
+            elif tool == ToolType.RECTANGLE and self.drag_start_grid:
+                scene_pos = self.mapToScene(event.pos())
+                ts = self.map_model.tile_size
+                gx = int(scene_pos.x() // ts)
+                gy = int(scene_pos.y() // ts)
+                sx, sy = self.drag_start_grid
+
+                x1, x2 = min(sx, gx), max(sx, gx)
+                y1, y2 = min(sy, gy), max(sy, gy)
+
+                rect_changes = []
+                for ry in range(y1, y2 + 1):
+                    for rx in range(x1, x2 + 1):
+                        if self.map_model.is_valid_coord(rx, ry):
+                            old_t = self.map_model.get_tile(self.map_model.active_layer_id, rx, ry)
+                            new_t = self.palette.selected_tile_id
+                            rect_changes.append((rx, ry, old_t, new_t))
+                            self.map_model.set_tile(self.map_model.active_layer_id, rx, ry, new_t)
+
+                if self.preview_rect_item:
+                    self.scene.removeItem(self.preview_rect_item)
+                    self.preview_rect_item = None
+
+                self.drag_start_grid = None
+                if rect_changes:
+                    self.map_modified.emit(rect_changes)
+                    self.redraw_scene()
+
+    def _apply_tile_at(self, gx: int, gy: int, tile_id: int):
+        if not self.map_model.is_valid_coord(gx, gy):
+            return
+        old_tile = self.map_model.get_tile(self.map_model.active_layer_id, gx, gy)
+        if old_tile != tile_id:
+            self.map_model.set_tile(self.map_model.active_layer_id, gx, gy, tile_id)
+            self.current_stroke_changes.append((gx, gy, old_tile, tile_id))
+            self.redraw_scene()
+
+    def wheelEvent(self, event: QWheelEvent):
+        angle = event.angleDelta().y()
+        factor = 1.15 if angle > 0 else 0.85
+        self.zoom_level *= factor
+        self.scale(factor, factor)
+        self.zoom_changed.emit(int(self.zoom_level * 100))

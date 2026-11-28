@@ -1,0 +1,188 @@
+from PySide6.QtWidgets import (QMainWindow, QDockWidget, QFileDialog, QMessageBox, QInputDialog, QApplication)
+from PySide6.QtGui import QAction, QKeySequence, QUndoStack
+from PySide6.QtCore import Qt
+
+from app.map_model import MapModel
+from app.canvas import CanvasView
+from app.tile_palette import TilePaletteWidget
+from app.properties_panel import PropertiesPanelWidget
+from app.layers_panel import LayersPanelWidget
+from app.toolbar import EditorToolBar
+from app.status_bar import EditorStatusBar
+from app.tools import ToolManager, ToolType
+from app.localization import LocalizationManager
+from app.settings import load_settings, save_settings
+from app.themes import apply_theme
+from app.project_io import save_project_to_json, load_project_from_json
+from app.image_export import export_map_to_png
+from app.tiled_import import import_tiled_tmj
+from app.commands import CommandPaintTiles
+
+
+class MapForgeMainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.settings = load_settings()
+        self.loc = LocalizationManager(self.settings.get("language", "PL"))
+        self.undo_stack = QUndoStack(self)
+
+        self.map_model = MapModel()
+        self.tool_manager = ToolManager()
+
+        self.init_ui()
+        apply_theme(QApplication.instance(), self.settings.get("theme", "dark"))
+
+    def init_ui(self):
+        self.setWindowTitle(self.loc.get("app_title"))
+        self.resize(1280, 800)
+
+        self.palette_widget = TilePaletteWidget(self)
+
+        self.canvas_view = CanvasView(self.map_model, self.tool_manager, self.palette_widget, self)
+        self.setCentralWidget(self.canvas_view)
+
+        self.canvas_view.cursor_moved.connect(self.on_cursor_moved)
+        self.canvas_view.zoom_changed.connect(self.on_zoom_changed)
+        self.canvas_view.map_modified.connect(self.on_map_modified)
+        self.canvas_view.object_selected.connect(self.on_object_selected)
+
+        self.toolbar = EditorToolBar(self.tool_manager, self.loc, self)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
+
+        self.status_bar = EditorStatusBar(self.loc, self)
+        self.setStatusBar(self.status_bar)
+
+        self.dock_palette = QDockWidget(self.loc.get("tileset_palette"), self)
+        self.dock_palette.setWidget(self.palette_widget)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock_palette)
+
+        self.properties_widget = PropertiesPanelWidget(self.map_model, self)
+        self.dock_props = QDockWidget(self.loc.get("properties"), self)
+        self.dock_props.setWidget(self.properties_widget)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_props)
+
+        self.layers_widget = LayersPanelWidget(self.map_model, self)
+        self.dock_layers = QDockWidget(self.loc.get("layer_manager"), self)
+        self.dock_layers.setWidget(self.layers_widget)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_layers)
+
+        self.layers_widget.layer_changed.connect(self.canvas_view.redraw_scene)
+
+        self.create_menus()
+
+    def create_menus(self):
+        mb = self.menuBar()
+
+        menu_file = mb.addMenu(self.loc.get("file"))
+        
+        act_new = QAction(self.loc.get("new_project"), self)
+        act_new.setShortcut(QKeySequence("Ctrl+N"))
+        act_new.triggered.connect(self.on_new_project)
+        menu_file.addAction(act_new)
+
+        act_open = QAction(self.loc.get("open_project"), self)
+        act_open.setShortcut(QKeySequence("Ctrl+O"))
+        act_open.triggered.connect(self.on_open_project)
+        menu_file.addAction(act_open)
+
+        act_save = QAction(self.loc.get("save"), self)
+        act_save.setShortcut(QKeySequence("Ctrl+S"))
+        act_save.triggered.connect(self.on_save_project)
+        menu_file.addAction(act_save)
+
+        act_tiled = QAction(self.loc.get("import_tiled"), self)
+        act_tiled.triggered.connect(self.on_import_tiled)
+        menu_file.addAction(act_tiled)
+
+        act_export = QAction(self.loc.get("export_png"), self)
+        act_export.triggered.connect(self.on_export_png)
+        menu_file.addAction(act_export)
+
+        menu_file.addSeparator()
+        act_exit = QAction(self.loc.get("exit"), self)
+        act_exit.triggered.connect(self.close)
+        menu_file.addAction(act_exit)
+
+        menu_edit = mb.addMenu(self.loc.get("edit"))
+        act_undo = self.undo_stack.createUndoAction(self, self.loc.get("undo"))
+        act_undo.setShortcut(QKeySequence("Ctrl+Z"))
+        menu_edit.addAction(act_undo)
+
+        act_redo = self.undo_stack.createRedoAction(self, self.loc.get("redo"))
+        act_redo.setShortcut(QKeySequence("Ctrl+Y"))
+        menu_edit.addAction(act_redo)
+
+        menu_view = mb.addMenu(self.loc.get("view"))
+        act_grid = QAction(self.loc.get("toggle_grid"), self)
+        act_grid.setCheckable(True)
+        act_grid.setChecked(True)
+        act_grid.triggered.connect(self.on_toggle_grid)
+        menu_view.addAction(act_grid)
+
+    def on_cursor_moved(self, gx: int, gy: int):
+        self.status_bar.update_coords(gx, gy)
+
+    def on_zoom_changed(self, zoom: int):
+        self.status_bar.update_zoom(zoom)
+
+    def on_map_modified(self, changes: list):
+        cmd = CommandPaintTiles(self.map_model, self.map_model.active_layer_id, changes)
+        self.undo_stack.push(cmd)
+
+    def on_object_selected(self, map_obj):
+        self.properties_widget.show_object_properties(map_obj)
+
+    def on_toggle_grid(self, checked: bool):
+        self.canvas_view.grid_visible = checked
+        self.canvas_view.redraw_scene()
+
+    def on_new_project(self):
+        w, ok1 = QInputDialog.getInt(self, "Szerokość", "Szerokość siatki:", 40, 5, 500)
+        if not ok1: return
+        h, ok2 = QInputDialog.getInt(self, "Wysokość", "Wysokość siatki:", 30, 5, 500)
+        if not ok2: return
+
+        self.map_model = MapModel(width=w, height=h)
+        self.canvas_view.map_model = self.map_model
+        self.layers_widget.map_model = self.map_model
+        self.properties_widget.map_model = self.map_model
+        self.canvas_view.redraw_scene()
+        self.layers_widget.refresh_layers()
+
+    def on_save_project(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Zapisz projekt", "", "JSON MapForge (*.json)")
+        if path:
+            save_project_to_json(self.map_model, path)
+            QMessageBox.information(self, "Zapis", "Projekt zapisano pomyślnie!")
+
+    def on_open_project(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Otwórz projekt", "", "JSON MapForge (*.json)")
+        if path:
+            try:
+                self.map_model = load_project_from_json(path)
+                self.canvas_view.map_model = self.map_model
+                self.layers_widget.map_model = self.map_model
+                self.properties_widget.map_model = self.map_model
+                self.canvas_view.redraw_scene()
+                self.layers_widget.refresh_layers()
+            except Exception as e:
+                QMessageBox.critical(self, "Błąd", f"Nie udało się wczytać pliku: {e}")
+
+    def on_export_png(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Eksportuj do PNG", "", "Obraz PNG (*.png)")
+        if path:
+            export_map_to_png(self.map_model, self.palette_widget, path)
+            QMessageBox.information(self, "Eksport", "Mapa wyeksportowana pomyślnie!")
+
+    def on_import_tiled(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Importuj Tiled TMJ", "", "Tiled Map (*.tmj *.json)")
+        if path:
+            try:
+                self.map_model = import_tiled_tmj(path)
+                self.canvas_view.map_model = self.map_model
+                self.layers_widget.map_model = self.map_model
+                self.properties_widget.map_model = self.map_model
+                self.canvas_view.redraw_scene()
+                self.layers_widget.refresh_layers()
+            except Exception as e:
+                QMessageBox.critical(self, "Błąd importu Tiled", str(e))
