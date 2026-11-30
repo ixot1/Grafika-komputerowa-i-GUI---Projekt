@@ -16,6 +16,8 @@ class CanvasView(QGraphicsView):
     object_selected = Signal(object)
     object_moved = Signal(str, float, float)
     object_added = Signal(object)
+    # Przesunięcie (dx, dy) i obrót zaznaczonych obiektów z klawiatury
+    selection_transform_requested = Signal(float, float, float)
     map_modified = Signal(list)
 
     def __init__(self, map_model: MapModel, tool_manager: ToolManager, palette: TilePaletteWidget, parent=None):
@@ -30,6 +32,7 @@ class CanvasView(QGraphicsView):
 
         self.zoom_level: float = 1.0
         self.grid_visible: bool = True
+        self.snap_to_grid: bool = False
         self.is_panning: bool = False
         self.pan_start_pos = None
 
@@ -44,6 +47,8 @@ class CanvasView(QGraphicsView):
         self.tile_items = {}
 
         self.setMouseTracking(True)
+        # Płótno dostaje fokus po kliknięciu, żeby działały klawisze R i strzałki
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
 
@@ -258,11 +263,16 @@ class CanvasView(QGraphicsView):
         """Po przeciągnięciu porównuje pozycje elementów na scenie z modelem i zgłasza zmiany."""
         # Najpierw zbieramy wszystkie przesunięcia, bo każdy sygnał może przebudować scenę
         moved = []
+        ts = self.map_model.tile_size
         for obj in self.map_model.objects:
             item = self.object_items.get(obj.id)
             if item is None:
                 continue
             new_x, new_y = item.pos().x(), item.pos().y()
+            if self.snap_to_grid:
+                # Zaokrąglamy pozycję do najbliższego rogu kratki
+                new_x = round(new_x / ts) * ts
+                new_y = round(new_y / ts) * ts
             if new_x != obj.x or new_y != obj.y:
                 moved.append((obj.id, new_x, new_y))
         for obj_id, new_x, new_y in moved:
@@ -299,6 +309,27 @@ class CanvasView(QGraphicsView):
     def update_tiles(self, layer_id: str, changes: list):
         for change in changes:
             self.update_tile(layer_id, change[0], change[1])
+
+    def keyPressEvent(self, event):
+        # Klawisze działają tylko, gdy są zaznaczone obiekty; inaczej strzałki przewijają widok jak zwykle
+        if not self.selected_object_ids():
+            super().keyPressEvent(event)
+            return
+
+        ts = self.map_model.tile_size
+        moves = {
+            Qt.Key.Key_Left: (-ts, 0),
+            Qt.Key.Key_Right: (ts, 0),
+            Qt.Key.Key_Up: (0, -ts),
+            Qt.Key.Key_Down: (0, ts),
+        }
+        if event.key() == Qt.Key.Key_R:
+            self.selection_transform_requested.emit(0, 0, 90)
+        elif event.key() in moves:
+            dx, dy = moves[event.key()]
+            self.selection_transform_requested.emit(dx, dy, 0)
+        else:
+            super().keyPressEvent(event)
 
     def wheelEvent(self, event: QWheelEvent):
         angle = event.angleDelta().y()

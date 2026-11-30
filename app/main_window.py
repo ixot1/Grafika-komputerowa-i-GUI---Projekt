@@ -56,6 +56,7 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.object_selected.connect(self.on_object_selected)
         self.canvas_view.object_moved.connect(self.on_object_moved)
         self.canvas_view.object_added.connect(self.on_object_added)
+        self.canvas_view.selection_transform_requested.connect(self.on_transform_selected)
         # Skopiowane obiekty (Kopiuj/Wklej)
         self.object_clipboard = []
 
@@ -189,6 +190,11 @@ class MapForgeMainWindow(QMainWindow):
         act_grid.triggered.connect(self.on_toggle_grid)
         menu_view.addAction(act_grid)
 
+        act_snap = QAction(self.loc.get("snap_to_grid"), self)
+        act_snap.setCheckable(True)
+        act_snap.toggled.connect(lambda checked: setattr(self.canvas_view, "snap_to_grid", checked))
+        menu_view.addAction(act_snap)
+
         menu_settings = mb.addMenu(self.loc.get("settings"))
         menu_theme = menu_settings.addMenu(self.loc.get("theme"))
         # QActionGroup sprawia, że zaznaczona może być tylko jedna opcja naraz
@@ -273,6 +279,25 @@ class MapForgeMainWindow(QMainWindow):
             self.undo_stack.push(CommandAddObject(self.map_model, map_obj))
         self.undo_stack.endMacro()
         self.canvas_view.select_objects([obj.id for obj in pasted])
+
+    def on_transform_selected(self, dx: float, dy: float, d_rotation: float):
+        """Przesuwa i/lub obraca zaznaczone obiekty (klawisze strzałek i R)."""
+        obj_ids = self.canvas_view.selected_object_ids()
+        if not obj_ids:
+            return
+        self.undo_stack.beginMacro(self.loc.get("modify_objects"))
+        for obj_id in obj_ids:
+            map_obj = self.map_model.get_object_by_id(obj_id)
+            if map_obj is None:
+                continue
+            old_props = {"x": map_obj.x, "y": map_obj.y, "rotation": map_obj.rotation}
+            new_props = {"x": map_obj.x + dx, "y": map_obj.y + dy, "rotation": (map_obj.rotation + d_rotation) % 360}
+            self.undo_stack.push(CommandModifyObjectProps(self.map_model, obj_id, old_props, new_props))
+        self.undo_stack.endMacro()
+        # Odświeżamy pola w panelu, jeśli pokazuje jeden ze zmienionych obiektów
+        current = self.properties_widget.current_object
+        if current is not None and current.id in obj_ids:
+            self.properties_widget.show_object_properties(current)
 
     def on_select_all(self):
         self.canvas_view.select_objects([obj.id for obj in self.map_model.objects])

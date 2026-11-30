@@ -82,7 +82,9 @@ TRANSLATIONS = {
         "prop_rotation": "Obrót (°):",
         "prop_scale": "Skala:",
         "prop_layer": "Warstwa:",
-        "prop_visible": "Widoczny:"
+        "prop_visible": "Widoczny:",
+        "snap_to_grid": "Przyciągaj obiekty do siatki",
+        "modify_objects": "Zmiana obiektów"
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -167,7 +169,9 @@ TRANSLATIONS = {
         "prop_rotation": "Rotation (°):",
         "prop_scale": "Scale:",
         "prop_layer": "Layer:",
-        "prop_visible": "Visible:"
+        "prop_visible": "Visible:",
+        "snap_to_grid": "Snap Objects to Grid",
+        "modify_objects": "Modify Objects"
     }
 }
 
