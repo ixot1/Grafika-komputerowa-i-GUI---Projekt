@@ -50,6 +50,17 @@ def test_project_save_load(tmp_path):
     assert loaded_model.objects[0].name == "PlayerSpawn"
 
 
+def test_duplicate_object():
+    obj = MapObject(name="Tree", x=10, y=20, color="#00ff00")
+    copy = obj.duplicate(32, 32)
+
+    assert copy.id != obj.id
+    assert copy.name == "Tree"
+    assert copy.color == "#00ff00"
+    assert (copy.x, copy.y) == (42, 52)
+    assert (obj.x, obj.y) == (10, 20)
+
+
 def test_tileset_path_saved_in_project(tmp_path):
     model = MapModel(width=5, height=5, tile_size=16)
     model.tileset_path = "C:/tilesets/forest.png"

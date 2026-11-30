@@ -15,6 +15,7 @@ class CanvasView(QGraphicsView):
     zoom_changed = Signal(int)
     object_selected = Signal(object)
     object_moved = Signal(str, float, float)
+    object_added = Signal(object)
     map_modified = Signal(list)
 
     def __init__(self, map_model: MapModel, tool_manager: ToolManager, palette: TilePaletteWidget, parent=None):
@@ -50,7 +51,7 @@ class CanvasView(QGraphicsView):
 
     def redraw_scene(self):
         # Zapamiętujemy zaznaczone obiekty, żeby po przebudowie sceny dalej były zaznaczone
-        selected_ids = [item.data(0) for item in self.scene.selectedItems()]
+        selected_ids = self.selected_object_ids()
         # Blokujemy sygnały sceny, żeby czyszczenie nie było traktowane jak odznaczenie przez użytkownika
         self.scene.blockSignals(True)
         self.scene.clear()
@@ -182,9 +183,8 @@ class CanvasView(QGraphicsView):
                     self.map_modified.emit(full_changes)
             elif tool == ToolType.ADD_OBJECT:
                 new_obj = MapObject(name="Obiekt", x=scene_pos.x(), y=scene_pos.y(), layer_id=self.map_model.active_layer_id)
-                self.map_model.add_object(new_obj)
-                self.redraw_scene()
-                self.object_selected.emit(new_obj)
+                # Dodanie do modelu robi okno główne przez komendę undo
+                self.object_added.emit(new_obj)
 
         # Zaznaczanie i przeciąganie obiektów (obsługiwane przez Qt) tylko narzędziem Zaznaczanie
         if self.tool_manager.active_tool == ToolType.SELECT:
@@ -230,6 +230,16 @@ class CanvasView(QGraphicsView):
                 if rect_changes:
                     self.update_tiles(self.map_model.active_layer_id, rect_changes)
                     self.map_modified.emit(rect_changes)
+
+    def selected_object_ids(self) -> list:
+        return [item.data(0) for item in self.scene.selectedItems()]
+
+    def select_objects(self, obj_ids: list):
+        self.scene.clearSelection()
+        for obj_id in obj_ids:
+            item = self.object_items.get(obj_id)
+            if item is not None:
+                item.setSelected(True)
 
     def on_selection_changed(self):
         """Wysyła zaznaczony obiekt (albo None po odznaczeniu) do panelu właściwości."""

@@ -18,7 +18,7 @@ from app.themes import apply_theme
 from app.project_io import save_project_to_json, load_project_from_json
 from app.image_export import export_map_to_png
 from app.tiled_import import import_tiled_tmj
-from app.commands import CommandPaintTiles, CommandModifyObjectProps
+from app.commands import CommandPaintTiles, CommandModifyObjectProps, CommandAddObject, CommandRemoveObject
 
 
 class MapForgeMainWindow(QMainWindow):
@@ -52,6 +52,9 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.map_modified.connect(self.on_map_modified)
         self.canvas_view.object_selected.connect(self.on_object_selected)
         self.canvas_view.object_moved.connect(self.on_object_moved)
+        self.canvas_view.object_added.connect(self.on_object_added)
+        # Skopiowane obiekty (Kopiuj/Wklej)
+        self.object_clipboard = []
 
         self.palette_widget.tileset_imported.connect(self.on_tileset_imported)
         self.palette_widget.tile_size_changed.connect(self.on_tile_size_changed)
@@ -138,6 +141,27 @@ class MapForgeMainWindow(QMainWindow):
         act_redo.setShortcut(QKeySequence("Ctrl+Y"))
         menu_edit.addAction(act_redo)
 
+        menu_edit.addSeparator()
+        act_copy = QAction(self.loc.get("copy"), self)
+        act_copy.setShortcut(QKeySequence("Ctrl+C"))
+        act_copy.triggered.connect(self.on_copy)
+        menu_edit.addAction(act_copy)
+
+        act_paste = QAction(self.loc.get("paste"), self)
+        act_paste.setShortcut(QKeySequence("Ctrl+V"))
+        act_paste.triggered.connect(self.on_paste)
+        menu_edit.addAction(act_paste)
+
+        act_delete = QAction(self.loc.get("delete"), self)
+        act_delete.setShortcut(QKeySequence("Del"))
+        act_delete.triggered.connect(self.on_delete_selected)
+        menu_edit.addAction(act_delete)
+
+        act_select_all = QAction(self.loc.get("select_all"), self)
+        act_select_all.setShortcut(QKeySequence("Ctrl+A"))
+        act_select_all.triggered.connect(self.on_select_all)
+        menu_edit.addAction(act_select_all)
+
         menu_view = mb.addMenu(self.loc.get("view"))
         act_grid = QAction(self.loc.get("toggle_grid"), self)
         act_grid.setCheckable(True)
@@ -162,6 +186,49 @@ class MapForgeMainWindow(QMainWindow):
         self.set_modified(True)
         if not self.skip_redraw_on_push:
             self.canvas_view.redraw_scene()
+        # Jeśli pokazywany obiekt zniknął z mapy (usunięcie, cofnięcie dodania), pokazujemy właściwości mapy
+        current = self.properties_widget.current_object
+        if current is not None and current not in self.map_model.objects:
+            self.properties_widget.show_map_properties()
+
+    def on_object_added(self, map_obj):
+        self.undo_stack.push(CommandAddObject(self.map_model, map_obj))
+        self.canvas_view.select_objects([map_obj.id])
+
+    def on_delete_selected(self):
+        obj_ids = self.canvas_view.selected_object_ids()
+        if not obj_ids:
+            return
+        # Makro łączy usunięcie kilku obiektów w jeden krok cofania
+        self.undo_stack.beginMacro(self.loc.get("delete"))
+        for obj_id in obj_ids:
+            map_obj = self.map_model.get_object_by_id(obj_id)
+            if map_obj:
+                self.undo_stack.push(CommandRemoveObject(self.map_model, map_obj))
+        self.undo_stack.endMacro()
+
+    def on_copy(self):
+        self.object_clipboard = []
+        for obj_id in self.canvas_view.selected_object_ids():
+            map_obj = self.map_model.get_object_by_id(obj_id)
+            if map_obj:
+                # Zapisujemy kopię, żeby późniejsze zmiany oryginału nie zmieniały schowka
+                self.object_clipboard.append(map_obj.duplicate())
+
+    def on_paste(self):
+        if not self.object_clipboard:
+            return
+        # Wklejone obiekty przesuwamy o jeden kafelek, żeby nie leżały dokładnie na oryginałach
+        ts = self.map_model.tile_size
+        pasted = [obj.duplicate(ts, ts) for obj in self.object_clipboard]
+        self.undo_stack.beginMacro(self.loc.get("paste"))
+        for map_obj in pasted:
+            self.undo_stack.push(CommandAddObject(self.map_model, map_obj))
+        self.undo_stack.endMacro()
+        self.canvas_view.select_objects([obj.id for obj in pasted])
+
+    def on_select_all(self):
+        self.canvas_view.select_objects([obj.id for obj in self.map_model.objects])
 
     def set_modified(self, modified: bool):
         self.is_modified = modified

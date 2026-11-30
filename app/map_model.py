@@ -93,6 +93,15 @@ class MapObject:
             image_path=data.get("image_path", "")
         )
 
+    def duplicate(self, offset_x: float = 0.0, offset_y: float = 0.0) -> 'MapObject':
+        """Tworzy kopię obiektu z nowym id, przesuniętą o podany offset (używane przy wklejaniu)."""
+        data = self.to_dict()
+        data["id"] = str(uuid.uuid4())
+        copy = MapObject.from_dict(data)
+        copy.x += offset_x
+        copy.y += offset_y
+        return copy
+
 
 class MapModel:
     def __init__(self, name: str = "New Map", width: int = 40, height: int = 30, tile_size: int = 32):
