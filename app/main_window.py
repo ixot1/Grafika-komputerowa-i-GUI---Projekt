@@ -16,7 +16,7 @@ from app.themes import apply_theme
 from app.project_io import save_project_to_json, load_project_from_json
 from app.image_export import export_map_to_png
 from app.tiled_import import import_tiled_tmj
-from app.commands import CommandPaintTiles
+from app.commands import CommandPaintTiles, CommandModifyObjectProps
 
 
 class MapForgeMainWindow(QMainWindow):
@@ -45,6 +45,7 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.zoom_changed.connect(self.on_zoom_changed)
         self.canvas_view.map_modified.connect(self.on_map_modified)
         self.canvas_view.object_selected.connect(self.on_object_selected)
+        self.canvas_view.object_moved.connect(self.on_object_moved)
 
         self.toolbar = EditorToolBar(self.tool_manager, self.loc, self)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
@@ -133,6 +134,18 @@ class MapForgeMainWindow(QMainWindow):
 
     def on_object_selected(self, map_obj):
         self.properties_widget.show_object_properties(map_obj)
+
+    def on_object_moved(self, obj_id: str, new_x: float, new_y: float):
+        map_obj = self.map_model.get_object_by_id(obj_id)
+        if map_obj is None:
+            return
+        old_props = {"x": map_obj.x, "y": map_obj.y}
+        new_props = {"x": new_x, "y": new_y}
+        # push() od razu wykonuje redo(), więc nowa pozycja trafia do modelu
+        self.undo_stack.push(CommandModifyObjectProps(self.map_model, obj_id, old_props, new_props))
+        # Odświeżamy pola X/Y, jeśli panel pokazuje właśnie ten obiekt
+        if self.properties_widget.current_object is map_obj:
+            self.properties_widget.show_object_properties(map_obj)
 
     def on_toggle_grid(self, checked: bool):
         self.canvas_view.grid_visible = checked

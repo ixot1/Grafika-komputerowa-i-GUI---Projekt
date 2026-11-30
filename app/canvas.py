@@ -10,6 +10,7 @@ class CanvasView(QGraphicsView):
     cursor_moved = Signal(int, int)
     zoom_changed = Signal(int)
     object_selected = Signal(object)
+    object_moved = Signal(str, float, float)
     map_modified = Signal(list)
 
     def __init__(self, map_model: MapModel, tool_manager: ToolManager, palette: TilePaletteWidget, parent=None):
@@ -31,6 +32,8 @@ class CanvasView(QGraphicsView):
         self.hover_rect_item = None
 
         self.current_stroke_changes = []
+        # Elementy sceny dla obiektów: id obiektu -> QGraphicsRectItem
+        self.object_items = {}
 
         self.setMouseTracking(True)
         self.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -39,7 +42,12 @@ class CanvasView(QGraphicsView):
         self.redraw_scene()
 
     def redraw_scene(self):
+        # Zapamiętujemy zaznaczone obiekty, żeby po przebudowie sceny dalej były zaznaczone
+        selected_ids = [item.data(0) for item in self.scene.selectedItems()]
+        # Blokujemy sygnały sceny, żeby czyszczenie nie było traktowane jak odznaczenie przez użytkownika
+        self.scene.blockSignals(True)
         self.scene.clear()
+        self.object_items = {}
         ts = self.map_model.tile_size
         mw_px = self.map_model.width * ts
         mh_px = self.map_model.height * ts
@@ -74,6 +82,9 @@ class CanvasView(QGraphicsView):
             item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
             item.setData(0, obj.id)
             self.scene.addItem(item)
+            self.object_items[obj.id] = item
+            if obj.id in selected_ids:
+                item.setSelected(True)
 
         if self.grid_visible:
             grid_pen = QPen(QColor(255, 255, 255, 40), 1)
@@ -84,6 +95,7 @@ class CanvasView(QGraphicsView):
 
         self.hover_rect_item = self.scene.addRect(0, 0, ts, ts, QPen(QColor(255, 255, 0, 180), 2))
         self.hover_rect_item.setZValue(1000)
+        self.scene.blockSignals(False)
 
     def mouseMoveEvent(self, event: QMouseEvent):
         super().mouseMoveEvent(event)
@@ -160,7 +172,9 @@ class CanvasView(QGraphicsView):
                 self.redraw_scene()
                 self.object_selected.emit(new_obj)
 
-        super().mousePressEvent(event)
+        # Zaznaczanie i przeciąganie obiektów (obsługiwane przez Qt) tylko narzędziem Zaznaczanie
+        if self.tool_manager.active_tool == ToolType.SELECT:
+            super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent):
         super().mouseReleaseEvent(event)
@@ -169,7 +183,9 @@ class CanvasView(QGraphicsView):
 
         if event.button() == Qt.MouseButton.LeftButton:
             tool = self.tool_manager.active_tool
-            if tool in (ToolType.PENCIL, ToolType.ERASER) and self.current_stroke_changes:
+            if tool == ToolType.SELECT:
+                self._emit_moved_objects()
+            elif tool in (ToolType.PENCIL, ToolType.ERASER) and self.current_stroke_changes:
                 self.map_modified.emit(self.current_stroke_changes)
                 self.current_stroke_changes = []
 
@@ -200,6 +216,20 @@ class CanvasView(QGraphicsView):
                 if rect_changes:
                     self.map_modified.emit(rect_changes)
                     self.redraw_scene()
+
+    def _emit_moved_objects(self):
+        """Po przeciągnięciu porównuje pozycje elementów na scenie z modelem i zgłasza zmiany."""
+        # Najpierw zbieramy wszystkie przesunięcia, bo każdy sygnał może przebudować scenę
+        moved = []
+        for obj in self.map_model.objects:
+            item = self.object_items.get(obj.id)
+            if item is None:
+                continue
+            new_x, new_y = item.pos().x(), item.pos().y()
+            if new_x != obj.x or new_y != obj.y:
+                moved.append((obj.id, new_x, new_y))
+        for obj_id, new_x, new_y in moved:
+            self.object_moved.emit(obj_id, new_x, new_y)
 
     def _apply_tile_at(self, gx: int, gy: int, tile_id: int):
         if not self.map_model.is_valid_coord(gx, gy):
