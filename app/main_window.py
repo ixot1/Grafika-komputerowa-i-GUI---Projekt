@@ -68,6 +68,7 @@ class MapForgeMainWindow(QMainWindow):
 
         self.status_bar = EditorStatusBar(self.loc, self)
         self.setStatusBar(self.status_bar)
+        self.toolbar.tool_changed.connect(self.status_bar.update_tool)
 
         self.dock_palette = QDockWidget(self.loc.get("tileset_palette"), self)
         self.dock_palette.setWidget(self.palette_widget)
