@@ -56,7 +56,8 @@ TRANSLATIONS = {
         "tileset_missing": "Nie znaleziono pliku tilesetu:\n{path}\nUżyto domyślnego tilesetu.",
         "error": "Błąd",
         "project_saved": "Zapisano projekt: {path}",
-        "save_failed": "Nie udało się zapisać projektu:\n{path}"
+        "save_failed": "Nie udało się zapisać projektu:\n{path}",
+        "untitled": "Bez nazwy"
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -115,7 +116,8 @@ TRANSLATIONS = {
         "tileset_missing": "Tileset file not found:\n{path}\nThe default tileset was used.",
         "error": "Error",
         "project_saved": "Project saved: {path}",
-        "save_failed": "Could not save the project:\n{path}"
+        "save_failed": "Could not save the project:\n{path}",
+        "untitled": "Untitled"
     }
 }
 

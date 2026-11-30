@@ -31,13 +31,15 @@ class MapForgeMainWindow(QMainWindow):
         self.map_model = MapModel()
         # Ścieżka pliku, do którego zapisuje "Zapisz" (None = projekt jeszcze niezapisany)
         self.current_file_path = None
+        # True, gdy są zmiany, których nie zapisano do pliku (wtedy w tytule jest "*")
+        self.is_modified = False
         self.tool_manager = ToolManager()
 
         self.init_ui()
+        self.update_window_title()
         apply_theme(QApplication.instance(), self.settings.get("theme", "dark"))
 
     def init_ui(self):
-        self.setWindowTitle(self.loc.get("app_title"))
         self.resize(1280, 800)
 
         self.palette_widget = TilePaletteWidget(self)
@@ -75,7 +77,9 @@ class MapForgeMainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_layers)
 
         self.layers_widget.layer_changed.connect(self.canvas_view.redraw_scene)
+        self.layers_widget.layer_changed.connect(lambda: self.set_modified(True))
         self.properties_widget.property_changed.connect(self.canvas_view.redraw_scene)
+        self.properties_widget.property_changed.connect(lambda: self.set_modified(True))
         # Po cofnięciu/ponowieniu model się zmienia, więc trzeba przerysować mapę
         self.skip_redraw_on_push = False
         self.undo_stack.indexChanged.connect(self.on_undo_index_changed)
@@ -155,8 +159,39 @@ class MapForgeMainWindow(QMainWindow):
         self.skip_redraw_on_push = False
 
     def on_undo_index_changed(self):
+        self.set_modified(True)
         if not self.skip_redraw_on_push:
             self.canvas_view.redraw_scene()
+
+    def set_modified(self, modified: bool):
+        self.is_modified = modified
+        self.update_window_title()
+
+    def update_window_title(self):
+        if self.current_file_path:
+            name = os.path.basename(self.current_file_path)
+        else:
+            name = self.loc.get("untitled")
+        star = "*" if self.is_modified else ""
+        self.setWindowTitle(f"{star}{name} — {self.loc.get('app_title')}")
+
+    def maybe_save(self) -> bool:
+        """Pyta, czy zapisać zmiany. Zwraca False, jeśli użytkownik anulował dalszą akcję."""
+        if not self.is_modified:
+            return True
+        answer = QMessageBox.question(
+            self, self.loc.get("app_title"), self.loc.get("unsaved_changes"),
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
+        )
+        if answer == QMessageBox.StandardButton.Save:
+            return self.on_save_project()
+        return answer == QMessageBox.StandardButton.Discard
+
+    def closeEvent(self, event):
+        if self.maybe_save():
+            event.accept()
+        else:
+            event.ignore()
 
     def on_object_selected(self, map_obj):
         # None oznacza, że nic nie jest zaznaczone - wtedy pokazujemy właściwości mapy
@@ -182,6 +217,8 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.redraw_scene()
 
     def on_new_project(self):
+        if not self.maybe_save():
+            return
         w, ok1 = QInputDialog.getInt(self, "Szerokość", "Szerokość siatki:", 40, 5, 500)
         if not ok1: return
         h, ok2 = QInputDialog.getInt(self, "Wysokość", "Wysokość siatki:", 30, 5, 500)
@@ -205,6 +242,8 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.redraw_scene()
         self.layers_widget.refresh_layers()
         self.properties_widget.show_map_properties()
+        # Wyczyszczenie stosu undo ustawiło flagę zmian, a świeży projekt jest niezmieniony
+        self.set_modified(False)
 
     def load_tileset_for_model(self):
         """Ustawia w palecie rozmiar kafelka i tileset zapisany w modelu."""
@@ -219,10 +258,12 @@ class MapForgeMainWindow(QMainWindow):
     def on_tileset_imported(self, path: str):
         self.map_model.tileset_path = path
         self.canvas_view.redraw_scene()
+        self.set_modified(True)
 
     def on_tile_size_changed(self, size: int):
         self.map_model.tile_size = size
         self.canvas_view.redraw_scene()
+        self.set_modified(True)
 
     def on_save_project(self) -> bool:
         """Zapisuje do bieżącego pliku. Zwraca True, jeśli projekt został zapisany."""
@@ -241,10 +282,13 @@ class MapForgeMainWindow(QMainWindow):
             QMessageBox.critical(self, self.loc.get("error"), self.loc.get("save_failed", path=path))
             return False
         self.current_file_path = path
+        self.set_modified(False)
         self.status_bar.showMessage(self.loc.get("project_saved", path=path), 3000)
         return True
 
     def on_open_project(self):
+        if not self.maybe_save():
+            return
         path, _ = QFileDialog.getOpenFileName(self, "Otwórz projekt", "", "JSON MapForge (*.json)")
         if path:
             try:
@@ -259,6 +303,8 @@ class MapForgeMainWindow(QMainWindow):
             QMessageBox.information(self, "Eksport", "Mapa wyeksportowana pomyślnie!")
 
     def on_import_tiled(self):
+        if not self.maybe_save():
+            return
         path, _ = QFileDialog.getOpenFileName(self, "Importuj Tiled TMJ", "", "Tiled Map (*.tmj *.json)")
         if path:
             try:
