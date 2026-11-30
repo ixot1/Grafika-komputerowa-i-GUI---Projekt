@@ -84,7 +84,8 @@ TRANSLATIONS = {
         "prop_layer": "Warstwa:",
         "prop_visible": "Widoczny:",
         "snap_to_grid": "Przyciągaj obiekty do siatki",
-        "modify_objects": "Zmiana obiektów"
+        "modify_objects": "Zmiana obiektów",
+        "tool_stamp_tip": "Stempel: prawym przyciskiem zaznacz wzór, lewym maluj"
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -171,7 +172,8 @@ TRANSLATIONS = {
         "prop_layer": "Layer:",
         "prop_visible": "Visible:",
         "snap_to_grid": "Snap Objects to Grid",
-        "modify_objects": "Modify Objects"
+        "modify_objects": "Modify Objects",
+        "tool_stamp_tip": "Stamp: right-drag to pick a pattern, left-click to paint"
     }
 }
 

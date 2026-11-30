@@ -143,6 +143,10 @@ class MapModel:
             return -1
         return self.grid_data[layer_id][gy][gx]
 
+    def copy_region(self, layer_id: str, x1: int, y1: int, x2: int, y2: int) -> List[List[int]]:
+        """Zwraca kafelki z prostokąta (włącznie z krawędziami) jako listę wierszy - wzór dla stempla."""
+        return [[self.get_tile(layer_id, gx, gy) for gx in range(x1, x2 + 1)] for gy in range(y1, y2 + 1)]
+
     def add_layer(self, name: str) -> Layer:
         new_id = f"layer_{str(uuid.uuid4())[:8]}"
         layer = Layer(new_id, name)

@@ -39,6 +39,9 @@ class CanvasView(QGraphicsView):
         self.drag_start_grid = None
         self.preview_rect_item = None
         self.hover_rect_item = None
+        # Stempel: początek zaznaczania wzoru (prawy przycisk) i ostatnia kratka, w której stemplowano
+        self.stamp_select_start = None
+        self.last_stamp_cell = None
 
         self.current_stroke_changes = []
         # Elementy sceny dla obiektów: id obiektu -> QGraphicsRectItem
@@ -133,6 +136,16 @@ class CanvasView(QGraphicsView):
             self.cursor_moved.emit(gx, gy)
             if self.hover_rect_item:
                 self.hover_rect_item.setPos(gx * ts, gy * ts)
+                # Przy stemplu ramka kursora ma rozmiar wzoru
+                stamp = self.tool_manager.clipboard_stamp
+                if self.tool_manager.active_tool == ToolType.STAMP and stamp:
+                    self.hover_rect_item.setRect(0, 0, len(stamp[0]) * ts, len(stamp) * ts)
+                else:
+                    self.hover_rect_item.setRect(0, 0, ts, ts)
+
+        if self.stamp_select_start and event.buttons() & Qt.MouseButton.RightButton:
+            self._show_preview_rect(self.stamp_select_start, (gx, gy))
+            return
 
         if self.is_panning and self.pan_start_pos:
             delta = event.pos() - self.pan_start_pos
@@ -148,16 +161,26 @@ class CanvasView(QGraphicsView):
             elif tool == ToolType.ERASER:
                 self._apply_tile_at(gx, gy, -1)
             elif tool == ToolType.RECTANGLE and self.drag_start_grid:
-                sx, sy = self.drag_start_grid
-                x1, x2 = min(sx, gx), max(sx, gx)
-                y1, y2 = min(sy, gy), max(sy, gy)
-                if self.preview_rect_item:
-                    self.scene.removeItem(self.preview_rect_item)
-                self.preview_rect_item = self.scene.addRect(
-                    x1 * ts, y1 * ts, (x2 - x1 + 1) * ts, (y2 - y1 + 1) * ts,
-                    QPen(QColor(0, 255, 255, 200), 2), QBrush(QColor(0, 255, 255, 50))
-                )
-                self.preview_rect_item.setZValue(PREVIEW_Z)
+                self._show_preview_rect(self.drag_start_grid, (gx, gy))
+            elif tool == ToolType.STAMP and self.last_stamp_cell is not None and (gx, gy) != self.last_stamp_cell:
+                self._apply_stamp_at(gx, gy)
+
+    def _show_preview_rect(self, start: tuple, end: tuple):
+        """Rysuje półprzezroczysty prostokąt od kratki start do kratki end (podgląd zaznaczenia)."""
+        ts = self.map_model.tile_size
+        x1, x2 = min(start[0], end[0]), max(start[0], end[0])
+        y1, y2 = min(start[1], end[1]), max(start[1], end[1])
+        self._remove_preview_rect()
+        self.preview_rect_item = self.scene.addRect(
+            x1 * ts, y1 * ts, (x2 - x1 + 1) * ts, (y2 - y1 + 1) * ts,
+            QPen(QColor(0, 255, 255, 200), 2), QBrush(QColor(0, 255, 255, 50))
+        )
+        self.preview_rect_item.setZValue(PREVIEW_Z)
+
+    def _remove_preview_rect(self):
+        if self.preview_rect_item:
+            self.scene.removeItem(self.preview_rect_item)
+            self.preview_rect_item = None
 
     def mousePressEvent(self, event: QMouseEvent):
         scene_pos = self.mapToScene(event.pos())
@@ -168,6 +191,12 @@ class CanvasView(QGraphicsView):
         if event.button() == Qt.MouseButton.MiddleButton or self.tool_manager.active_tool == ToolType.PAN:
             self.is_panning = True
             self.pan_start_pos = event.pos()
+            return
+
+        # Stempel: prawym przyciskiem zaznaczamy prostokąt, który stanie się wzorem
+        if event.button() == Qt.MouseButton.RightButton and self.tool_manager.active_tool == ToolType.STAMP:
+            self.stamp_select_start = (gx, gy)
+            self._show_preview_rect((gx, gy), (gx, gy))
             return
 
         if event.button() == Qt.MouseButton.LeftButton:
@@ -185,6 +214,8 @@ class CanvasView(QGraphicsView):
                 self._apply_tile_at(gx, gy, -1)
             elif tool == ToolType.RECTANGLE:
                 self.drag_start_grid = (gx, gy)
+            elif tool == ToolType.STAMP:
+                self._apply_stamp_at(gx, gy)
             elif tool == ToolType.BUCKET:
                 changes = self.map_model.flood_fill(self.map_model.active_layer_id, gx, gy, self.palette.selected_tile_id)
                 if changes:
@@ -205,11 +236,15 @@ class CanvasView(QGraphicsView):
         if event.button() == Qt.MouseButton.MiddleButton or self.tool_manager.active_tool == ToolType.PAN:
             self.is_panning = False
 
+        if event.button() == Qt.MouseButton.RightButton and self.stamp_select_start:
+            self._finish_stamp_selection(event)
+
         if event.button() == Qt.MouseButton.LeftButton:
             tool = self.tool_manager.active_tool
+            self.last_stamp_cell = None
             if tool == ToolType.SELECT:
                 self._emit_moved_objects()
-            elif tool in (ToolType.PENCIL, ToolType.ERASER) and self.current_stroke_changes:
+            elif tool in (ToolType.PENCIL, ToolType.ERASER, ToolType.STAMP) and self.current_stroke_changes:
                 self.map_modified.emit(self.current_stroke_changes)
                 self.current_stroke_changes = []
 
@@ -232,14 +267,36 @@ class CanvasView(QGraphicsView):
                             rect_changes.append((rx, ry, old_t, new_t))
                             self.map_model.set_tile(self.map_model.active_layer_id, rx, ry, new_t)
 
-                if self.preview_rect_item:
-                    self.scene.removeItem(self.preview_rect_item)
-                    self.preview_rect_item = None
-
+                self._remove_preview_rect()
                 self.drag_start_grid = None
                 if rect_changes:
                     self.update_tiles(self.map_model.active_layer_id, rect_changes)
                     self.map_modified.emit(rect_changes)
+
+    def _finish_stamp_selection(self, event: QMouseEvent):
+        """Zapisuje zaznaczony prostokąt kafelków aktywnej warstwy jako wzór stempla."""
+        scene_pos = self.mapToScene(event.pos())
+        ts = self.map_model.tile_size
+        sx, sy = self.stamp_select_start
+        ex, ey = int(scene_pos.x() // ts), int(scene_pos.y() // ts)
+        # Ograniczamy prostokąt do granic mapy
+        x1 = max(0, min(sx, ex))
+        y1 = max(0, min(sy, ey))
+        x2 = min(self.map_model.width - 1, max(sx, ex))
+        y2 = min(self.map_model.height - 1, max(sy, ey))
+        if x1 <= x2 and y1 <= y2:
+            self.tool_manager.clipboard_stamp = self.map_model.copy_region(self.map_model.active_layer_id, x1, y1, x2, y2)
+        self.stamp_select_start = None
+        self._remove_preview_rect()
+
+    def _apply_stamp_at(self, gx: int, gy: int):
+        """Maluje wzór stempla tak, że jego lewy górny róg jest w kratce (gx, gy)."""
+        self.last_stamp_cell = (gx, gy)
+        for dy, row in enumerate(self.tool_manager.clipboard_stamp):
+            for dx, tile_id in enumerate(row):
+                # Puste pola wzoru (-1) nie nadpisują mapy
+                if tile_id >= 0:
+                    self._apply_tile_at(gx + dx, gy + dy, tile_id)
 
     def selected_object_ids(self) -> list:
         return [item.data(0) for item in self.scene.selectedItems()]

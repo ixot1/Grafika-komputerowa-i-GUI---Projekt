@@ -50,6 +50,15 @@ def test_project_save_load(tmp_path):
     assert loaded_model.objects[0].name == "PlayerSpawn"
 
 
+def test_copy_region():
+    model = MapModel(width=5, height=5)
+    layer_id = model.layers[0].id
+    model.set_tile(layer_id, 1, 1, 7)
+    model.set_tile(layer_id, 2, 2, 8)
+
+    assert model.copy_region(layer_id, 1, 1, 2, 2) == [[7, -1], [-1, 8]]
+
+
 def test_move_layer():
     model = MapModel()
     bottom, middle, top = [layer.id for layer in model.layers]

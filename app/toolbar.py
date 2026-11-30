@@ -21,6 +21,7 @@ class EditorToolBar(QToolBar):
             (ToolType.ERASER, "🧹", "tool_eraser"),
             (ToolType.RECTANGLE, "⬛", "tool_rect"),
             (ToolType.BUCKET, "🪣", "tool_bucket"),
+            (ToolType.STAMP, "🔖", "tool_stamp"),
             (ToolType.PAN, "✋", "tool_pan"),
             (ToolType.ADD_OBJECT, "📦", "tool_add_obj")
         ]
@@ -30,6 +31,8 @@ class EditorToolBar(QToolBar):
             btn.setText(f"{icon_text} {self.loc.get(loc_key)}")
             btn.setCheckable(True)
             btn.setToolTip(self.loc.get(loc_key))
+            if tool_type == ToolType.STAMP:
+                btn.setToolTip(self.loc.get("tool_stamp_tip"))
 
             if tool_type == self.tool_manager.active_tool:
                 btn.setChecked(True)
