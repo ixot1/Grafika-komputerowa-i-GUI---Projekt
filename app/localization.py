@@ -61,7 +61,9 @@ TRANSLATIONS = {
         "settings": "Ustawienia",
         "lang_pl": "Polski",
         "lang_en": "English",
-        "restart_required": "Język zostanie zmieniony po ponownym uruchomieniu programu."
+        "restart_required": "Język zostanie zmieniony po ponownym uruchomieniu programu.",
+        "about_description": "Edytor map 2D z kafelków.<br>Projekt na przedmiot Grafika komputerowa i GUI (PWr).",
+        "authors": "Autorzy"
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -125,7 +127,9 @@ TRANSLATIONS = {
         "settings": "Settings",
         "lang_pl": "Polski",
         "lang_en": "English",
-        "restart_required": "The language will change after restarting the application."
+        "restart_required": "The language will change after restarting the application.",
+        "about_description": "A 2D tile map editor.<br>Project for the Computer Graphics and GUI course (PWr).",
+        "authors": "Authors"
     }
 }
 

@@ -20,6 +20,9 @@ from app.image_export import export_map_to_png
 from app.tiled_import import import_tiled_tmj
 from app.commands import CommandPaintTiles, CommandModifyObjectProps, CommandAddObject, CommandRemoveObject
 
+# Autorzy wyświetlani w oknie "O programie"
+AUTHORS = ["Jakub Włodarski"]
+
 
 class MapForgeMainWindow(QMainWindow):
     def __init__(self):
@@ -208,6 +211,11 @@ class MapForgeMainWindow(QMainWindow):
             language_group.addAction(act)
             menu_language.addAction(act)
 
+        menu_help = mb.addMenu(self.loc.get("help"))
+        act_about = QAction(self.loc.get("about"), self)
+        act_about.triggered.connect(self.on_about)
+        menu_help.addAction(act_about)
+
     def on_cursor_moved(self, gx: int, gy: int):
         self.status_bar.update_coords(gx, gy)
 
@@ -332,6 +340,14 @@ class MapForgeMainWindow(QMainWindow):
         # Komunikat pokazujemy już w wybranym języku.
         new_loc = LocalizationManager(lang)
         QMessageBox.information(self, new_loc.get("language"), new_loc.get("restart_required"))
+
+    def on_about(self):
+        text = (
+            f"<h3>MapForge 2D</h3>"
+            f"<p>{self.loc.get('about_description')}</p>"
+            f"<p><b>{self.loc.get('authors')}:</b><br>{'<br>'.join(AUTHORS)}</p>"
+        )
+        QMessageBox.about(self, self.loc.get("about"), text)
 
     def on_toggle_grid(self, checked: bool):
         self.canvas_view.grid_visible = checked
