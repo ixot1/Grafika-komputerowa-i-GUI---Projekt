@@ -14,7 +14,8 @@ class CommandPaintTiles(QUndoCommand):
             self.map_model.set_tile(self.layer_id, gx, gy, new_tile)
 
     def undo(self):
-        for gx, gy, old_tile, _ in self.changes:
+        # Od końca, bo ten sam kafelek mógł zmienić się kilka razy (np. stemplem) - wtedy wraca pierwotna wartość
+        for gx, gy, old_tile, _ in reversed(self.changes):
             self.map_model.set_tile(self.layer_id, gx, gy, old_tile)
 
 
