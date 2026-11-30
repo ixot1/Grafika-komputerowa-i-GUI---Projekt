@@ -5,6 +5,10 @@ from app.map_model import MapModel, MapObject
 from app.tools import ToolManager, ToolType
 from app.tile_palette import TilePaletteWidget
 
+# Wartości zValue (kafelki mają zValue równe numerowi warstwy, więc są najniżej)
+OBJECTS_Z = 100
+GRID_Z = 200
+PREVIEW_Z = 999
 
 class CanvasView(QGraphicsView):
     cursor_moved = Signal(int, int)
@@ -35,6 +39,8 @@ class CanvasView(QGraphicsView):
         self.current_stroke_changes = []
         # Elementy sceny dla obiektów: id obiektu -> QGraphicsRectItem
         self.object_items = {}
+        # Elementy sceny dla kafelków: (id warstwy, gx, gy) -> QGraphicsPixmapItem
+        self.tile_items = {}
 
         self.setMouseTracking(True)
         self.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -49,6 +55,7 @@ class CanvasView(QGraphicsView):
         self.scene.blockSignals(True)
         self.scene.clear()
         self.object_items = {}
+        self.tile_items = {}
         ts = self.map_model.tile_size
         mw_px = self.map_model.width * ts
         mh_px = self.map_model.height * ts
@@ -58,7 +65,9 @@ class CanvasView(QGraphicsView):
         bg = self.scene.addRect(0, 0, mw_px, mh_px, QPen(Qt.PenStyle.NoPen), QBrush(QColor("#1e1e1e")))
         bg.setZValue(-100)
 
-        for layer in self.map_model.layers:
+        # Kolejność rysowania ustalamy przez zValue (kafelki: numer warstwy, obiekty, siatka, podgląd),
+        # bo kafelki dodawane później przez update_tile() trafiają na koniec sceny
+        for layer_index, layer in enumerate(self.map_model.layers):
             if not layer.visible:
                 continue
             grid = self.map_model.grid_data.get(layer.id, [])
@@ -70,6 +79,8 @@ class CanvasView(QGraphicsView):
                         if pm:
                             pix_item = self.scene.addPixmap(pm)
                             pix_item.setPos(gx * ts, gy * ts)
+                            pix_item.setZValue(layer_index)
+                            self.tile_items[(layer.id, gx, gy)] = pix_item
 
         for obj in self.map_model.objects:
             if not obj.visible:
@@ -82,6 +93,7 @@ class CanvasView(QGraphicsView):
             item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
             item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
             item.setData(0, obj.id)
+            item.setZValue(OBJECTS_Z)
             self.scene.addItem(item)
             self.object_items[obj.id] = item
             if obj.id in selected_ids:
@@ -90,9 +102,9 @@ class CanvasView(QGraphicsView):
         if self.grid_visible:
             grid_pen = QPen(QColor(255, 255, 255, 40), 1)
             for x in range(0, mw_px + 1, ts):
-                self.scene.addLine(x, 0, x, mh_px, grid_pen)
+                self.scene.addLine(x, 0, x, mh_px, grid_pen).setZValue(GRID_Z)
             for y in range(0, mh_px + 1, ts):
-                self.scene.addLine(0, y, mw_px, y, grid_pen)
+                self.scene.addLine(0, y, mw_px, y, grid_pen).setZValue(GRID_Z)
 
         self.hover_rect_item = self.scene.addRect(0, 0, ts, ts, QPen(QColor(255, 255, 0, 180), 2))
         self.hover_rect_item.setZValue(1000)
@@ -134,6 +146,7 @@ class CanvasView(QGraphicsView):
                     x1 * ts, y1 * ts, (x2 - x1 + 1) * ts, (y2 - y1 + 1) * ts,
                     QPen(QColor(0, 255, 255, 200), 2), QBrush(QColor(0, 255, 255, 50))
                 )
+                self.preview_rect_item.setZValue(PREVIEW_Z)
 
     def mousePressEvent(self, event: QMouseEvent):
         scene_pos = self.mapToScene(event.pos())
@@ -165,8 +178,8 @@ class CanvasView(QGraphicsView):
                 changes = self.map_model.flood_fill(self.map_model.active_layer_id, gx, gy, self.palette.selected_tile_id)
                 if changes:
                     full_changes = [(c[0], c[1], c[2], self.palette.selected_tile_id) for c in changes]
+                    self.update_tiles(self.map_model.active_layer_id, full_changes)
                     self.map_modified.emit(full_changes)
-                    self.redraw_scene()
             elif tool == ToolType.ADD_OBJECT:
                 new_obj = MapObject(name="Obiekt", x=scene_pos.x(), y=scene_pos.y(), layer_id=self.map_model.active_layer_id)
                 self.map_model.add_object(new_obj)
@@ -215,8 +228,8 @@ class CanvasView(QGraphicsView):
 
                 self.drag_start_grid = None
                 if rect_changes:
+                    self.update_tiles(self.map_model.active_layer_id, rect_changes)
                     self.map_modified.emit(rect_changes)
-                    self.redraw_scene()
 
     def on_selection_changed(self):
         """Wysyła zaznaczony obiekt (albo None po odznaczeniu) do panelu właściwości."""
@@ -247,7 +260,30 @@ class CanvasView(QGraphicsView):
         if old_tile != tile_id:
             self.map_model.set_tile(self.map_model.active_layer_id, gx, gy, tile_id)
             self.current_stroke_changes.append((gx, gy, old_tile, tile_id))
-            self.redraw_scene()
+            self.update_tile(self.map_model.active_layer_id, gx, gy)
+
+    def update_tile(self, layer_id: str, gx: int, gy: int):
+        """Odświeża na scenie jeden kafelek zamiast przebudowywać całą scenę (dużo szybsze)."""
+        old_item = self.tile_items.pop((layer_id, gx, gy), None)
+        if old_item is not None:
+            self.scene.removeItem(old_item)
+
+        layer = self.map_model.get_layer_by_id(layer_id)
+        if layer is None or not layer.visible:
+            return
+        pm = self.palette.get_tile_pixmap(self.map_model.get_tile(layer_id, gx, gy))
+        if pm is None:
+            return
+
+        ts = self.map_model.tile_size
+        pix_item = self.scene.addPixmap(pm)
+        pix_item.setPos(gx * ts, gy * ts)
+        pix_item.setZValue(self.map_model.layers.index(layer))
+        self.tile_items[(layer_id, gx, gy)] = pix_item
+
+    def update_tiles(self, layer_id: str, changes: list):
+        for change in changes:
+            self.update_tile(layer_id, change[0], change[1])
 
     def wheelEvent(self, event: QWheelEvent):
         angle = event.angleDelta().y()

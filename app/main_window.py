@@ -75,7 +75,8 @@ class MapForgeMainWindow(QMainWindow):
         self.layers_widget.layer_changed.connect(self.canvas_view.redraw_scene)
         self.properties_widget.property_changed.connect(self.canvas_view.redraw_scene)
         # Po cofnięciu/ponowieniu model się zmienia, więc trzeba przerysować mapę
-        self.undo_stack.indexChanged.connect(self.canvas_view.redraw_scene)
+        self.skip_redraw_on_push = False
+        self.undo_stack.indexChanged.connect(self.on_undo_index_changed)
 
         self.create_menus()
 
@@ -136,7 +137,14 @@ class MapForgeMainWindow(QMainWindow):
 
     def on_map_modified(self, changes: list):
         cmd = CommandPaintTiles(self.map_model, self.map_model.active_layer_id, changes)
+        # Płótno już samo zaktualizowało namalowane kafelki, więc przy push() nie przebudowujemy sceny
+        self.skip_redraw_on_push = True
         self.undo_stack.push(cmd)
+        self.skip_redraw_on_push = False
+
+    def on_undo_index_changed(self):
+        if not self.skip_redraw_on_push:
+            self.canvas_view.redraw_scene()
 
     def on_object_selected(self, map_obj):
         # None oznacza, że nic nie jest zaznaczone - wtedy pokazujemy właściwości mapy
