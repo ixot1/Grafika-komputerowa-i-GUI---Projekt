@@ -133,7 +133,11 @@ class MapForgeMainWindow(QMainWindow):
         self.undo_stack.push(cmd)
 
     def on_object_selected(self, map_obj):
-        self.properties_widget.show_object_properties(map_obj)
+        # None oznacza, że nic nie jest zaznaczone - wtedy pokazujemy właściwości mapy
+        if map_obj is None:
+            self.properties_widget.show_map_properties()
+        else:
+            self.properties_widget.show_object_properties(map_obj)
 
     def on_object_moved(self, obj_id: str, new_x: float, new_y: float):
         map_obj = self.map_model.get_object_by_id(obj_id)

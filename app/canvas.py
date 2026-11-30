@@ -21,6 +21,7 @@ class CanvasView(QGraphicsView):
 
         self.scene = QGraphicsScene(self)
         self.setScene(self.scene)
+        self.scene.selectionChanged.connect(self.on_selection_changed)
 
         self.zoom_level: float = 1.0
         self.grid_visible: bool = True
@@ -216,6 +217,14 @@ class CanvasView(QGraphicsView):
                 if rect_changes:
                     self.map_modified.emit(rect_changes)
                     self.redraw_scene()
+
+    def on_selection_changed(self):
+        """Wysyła zaznaczony obiekt (albo None po odznaczeniu) do panelu właściwości."""
+        selected = self.scene.selectedItems()
+        map_obj = None
+        if selected:
+            map_obj = self.map_model.get_object_by_id(selected[0].data(0))
+        self.object_selected.emit(map_obj)
 
     def _emit_moved_objects(self):
         """Po przeciągnięciu porównuje pozycje elementów na scenie z modelem i zgłasza zmiany."""
