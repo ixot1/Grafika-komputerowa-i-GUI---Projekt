@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 
 from app.map_model import MapModel
 from app.canvas import CanvasView
+from app.minimap import MinimapView
 from app.tile_palette import TilePaletteWidget
 from app.properties_panel import PropertiesPanelWidget
 from app.layers_panel import LayersPanelWidget
@@ -83,6 +84,12 @@ class MapForgeMainWindow(QMainWindow):
         self.dock_layers = QDockWidget(self.loc.get("layer_manager"), self)
         self.dock_layers.setWidget(self.layers_widget)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_layers)
+
+        self.minimap = MinimapView(self.canvas_view, self)
+        self.dock_minimap = QDockWidget(self.loc.get("minimap"), self)
+        self.dock_minimap.setWidget(self.minimap)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock_minimap)
+        self.dock_minimap.setVisible(self.settings.get("minimap_visible", True))
 
         self.layers_widget.layer_changed.connect(self.canvas_view.redraw_scene)
         self.layers_widget.layer_changed.connect(lambda: self.set_modified(True))
@@ -190,6 +197,12 @@ class MapForgeMainWindow(QMainWindow):
         act_grid.setChecked(True)
         act_grid.triggered.connect(self.on_toggle_grid)
         menu_view.addAction(act_grid)
+
+        # Gotowa akcja z panelu: zaznaczona, gdy panel jest widoczny; klik pokazuje/ukrywa minimapę
+        act_minimap = self.dock_minimap.toggleViewAction()
+        act_minimap.setText(self.loc.get("toggle_minimap"))
+        act_minimap.toggled.connect(self.on_minimap_toggled)
+        menu_view.addAction(act_minimap)
 
         act_snap = QAction(self.loc.get("snap_to_grid"), self)
         act_snap.setCheckable(True)
@@ -374,6 +387,10 @@ class MapForgeMainWindow(QMainWindow):
             f"<p><b>{self.loc.get('authors')}:</b><br>{'<br>'.join(AUTHORS)}</p>"
         )
         QMessageBox.about(self, self.loc.get("about"), text)
+
+    def on_minimap_toggled(self, visible: bool):
+        self.settings["minimap_visible"] = visible
+        save_settings(self.settings)
 
     def on_toggle_grid(self, checked: bool):
         self.canvas_view.grid_visible = checked

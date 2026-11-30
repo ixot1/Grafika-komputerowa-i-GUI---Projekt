@@ -60,16 +60,17 @@ class CanvasView(QGraphicsView):
     def redraw_scene(self):
         # Zapamiętujemy zaznaczone obiekty, żeby po przebudowie sceny dalej były zaznaczone
         selected_ids = self.selected_object_ids()
+        ts = self.map_model.tile_size
+        mw_px = self.map_model.width * ts
+        mh_px = self.map_model.height * ts
+        # Rozmiar sceny ustawiamy przed blokadą sygnałów, bo minimapa nasłuchuje jego zmian
+        self.scene.setSceneRect(0, 0, mw_px, mh_px)
+
         # Blokujemy sygnały sceny, żeby czyszczenie nie było traktowane jak odznaczenie przez użytkownika
         self.scene.blockSignals(True)
         self.scene.clear()
         self.object_items = {}
         self.tile_items = {}
-        ts = self.map_model.tile_size
-        mw_px = self.map_model.width * ts
-        mh_px = self.map_model.height * ts
-
-        self.scene.setSceneRect(0, 0, mw_px, mh_px)
 
         bg = self.scene.addRect(0, 0, mw_px, mh_px, QPen(Qt.PenStyle.NoPen), QBrush(QColor("#1e1e1e")))
         bg.setZValue(-100)
