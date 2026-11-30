@@ -1,7 +1,18 @@
 # MapForge 2D — Edytor Map dla Gier 2D
 
-Natywna aplikacja desktopowa stworzona w Pythonie 3.11+ oraz frameworku PySide6 (Qt 6).
-Projekt przygotowany na przedmiot Grafika Komputerowa i GUI.
+Natywna aplikacja desktopowa do tworzenia map 2D z kafelków, napisana w Pythonie 3.11+ z użyciem PySide6 (Qt 6).
+Projekt przygotowany na przedmiot Grafika Komputerowa i GUI (PWr).
+
+## Funkcje
+
+* Malowanie mapy kafelkami: ołówek, gumka, prostokąt, wypełnianie, stempel
+* Własny tileset z pliku PNG (kafelki 16, 32 lub 64 px) albo wbudowany zestaw domyślny
+* Warstwy: widoczność, blokada, kolejność, zmiana nazwy
+* Obiekty na mapie: dodawanie, przeciąganie, obrót, kopiowanie i wklejanie, przyciąganie do siatki
+* Cofanie i ponawianie zmian (Ctrl+Z / Ctrl+Y)
+* Zapis i odczyt projektów w formacie JSON, eksport mapy do PNG, import map z programu Tiled (TMJ)
+* Minimapa, przybliżanie i dopasowanie mapy do okna
+* Motywy (ciemny, jasny, wysoki kontrast) i dwa języki interfejsu (polski, angielski)
 
 ## Wymagania
 * Python 3.11+
@@ -10,9 +21,47 @@ Projekt przygotowany na przedmiot Grafika Komputerowa i GUI.
 * pytest
 
 ## Instalacja i uruchomienie
-1. Zainstaluj zależności:
+1. (Zalecane) Utwórz i włącz środowisko wirtualne:
+   ```
+   python -m venv .venv
+   .venv\Scripts\activate
+   ```
+   Na Linuksie i macOS: `source .venv/bin/activate`
+2. Zainstaluj zależności:
+   ```
    pip install -r requirements.txt
-2. Uruchom aplikację:
+   ```
+3. Uruchom aplikację:
+   ```
    python main.py
-3. Uruchom testy jednostkowe:
+   ```
+4. Uruchom testy jednostkowe:
+   ```
    pytest tests/
+   ```
+
+## Najważniejsze skróty
+
+| Skrót | Działanie |
+|---|---|
+| `V` / `B` / `E` / `U` / `G` / `S` / `H` | Zaznaczanie / Ołówek / Gumka / Prostokąt / Wypełnianie / Stempel / Przesuwanie widoku |
+| `R` | obrót zaznaczonego obiektu o 90° |
+| strzałki | przesunięcie zaznaczonego obiektu o jedną kratkę |
+| Del | usunięcie zaznaczonego obiektu |
+| Ctrl+C / Ctrl+V / Ctrl+A | kopiuj / wklej / zaznacz wszystko |
+| Ctrl+Z / Ctrl+Y | cofnij / ponów |
+| Ctrl+S / Ctrl+Shift+S | zapisz / zapisz jako |
+| Ctrl++ / Ctrl+- / Ctrl+0 | przybliż / oddal / dopasuj mapę do okna |
+
+## Struktura projektu
+
+```
+main.py        punkt startowy aplikacji
+app/           kod aplikacji (model mapy, płótno, panele, menu, zapis/odczyt)
+tests/         testy pytest
+docs/          dokumentacja
+```
+
+## Dokumentacja
+* [Instrukcja użytkownika](docs/user_manual.md): jak korzystać z programu
+* [Dokumentacja techniczna](docs/technical_documentation.md): architektura, moduły, format pliku projektu
