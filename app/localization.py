@@ -86,7 +86,12 @@ TRANSLATIONS = {
         "snap_to_grid": "Przyciągaj obiekty do siatki",
         "modify_objects": "Zmiana obiektów",
         "tool_stamp_tip": "Stempel: prawym przyciskiem zaznacz wzór, lewym maluj",
-        "tileset_size_mismatch": "Wymiary obrazka ({w}×{h} px) nie dzielą się przez rozmiar kafelka ({ts} px).\nNiepełne kafelki na prawej i dolnej krawędzi zostaną pominięte."
+        "tileset_size_mismatch": "Wymiary obrazka ({w}×{h} px) nie dzielą się przez rozmiar kafelka ({ts} px).\nNiepełne kafelki na prawej i dolnej krawędzi zostaną pominięte.",
+        "tiled_warn_header": "Mapę zaimportowano, ale pominięto nieobsługiwane elementy:",
+        "tiled_warn_orientation": "mapa nie jest ortogonalna (np. izometryczna) - zostanie wyświetlona jako ortogonalna",
+        "tiled_warn_object_layers": "warstwy obiektów",
+        "tiled_warn_other_layers": "warstwy obrazów i grupy warstw",
+        "tiled_warn_encoded": "warstwy z zakodowanymi lub skompresowanymi danymi (base64, zlib, mapy nieskończone)"
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -175,7 +180,12 @@ TRANSLATIONS = {
         "snap_to_grid": "Snap Objects to Grid",
         "modify_objects": "Modify Objects",
         "tool_stamp_tip": "Stamp: right-drag to pick a pattern, left-click to paint",
-        "tileset_size_mismatch": "The image size ({w}×{h} px) is not divisible by the tile size ({ts} px).\nIncomplete tiles on the right and bottom edges will be skipped."
+        "tileset_size_mismatch": "The image size ({w}×{h} px) is not divisible by the tile size ({ts} px).\nIncomplete tiles on the right and bottom edges will be skipped.",
+        "tiled_warn_header": "The map was imported, but unsupported elements were skipped:",
+        "tiled_warn_orientation": "the map is not orthogonal (e.g. isometric) - it will be shown as orthogonal",
+        "tiled_warn_object_layers": "object layers",
+        "tiled_warn_other_layers": "image layers and layer groups",
+        "tiled_warn_encoded": "layers with encoded or compressed data (base64, zlib, infinite maps)"
     }
 }
 

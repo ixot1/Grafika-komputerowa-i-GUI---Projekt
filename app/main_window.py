@@ -477,6 +477,11 @@ class MapForgeMainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Importuj Tiled TMJ", "", "Tiled Map (*.tmj *.json)")
         if path:
             try:
-                self.set_map_model(import_tiled_tmj(path))
+                model, warnings = import_tiled_tmj(path)
             except Exception as e:
-                QMessageBox.critical(self, "Błąd importu Tiled", str(e))
+                QMessageBox.critical(self, self.loc.get("error"), str(e))
+                return
+            self.set_map_model(model)
+            if warnings:
+                lines = [self.loc.get("tiled_warn_header")] + [f"• {self.loc.get(key)}" for key in warnings]
+                QMessageBox.warning(self, self.loc.get("warning"), "\n".join(lines))
