@@ -68,6 +68,7 @@ class MapForgeMainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_layers)
 
         self.layers_widget.layer_changed.connect(self.canvas_view.redraw_scene)
+        self.properties_widget.property_changed.connect(self.canvas_view.redraw_scene)
         # Po cofnięciu/ponowieniu model się zmienia, więc trzeba przerysować mapę
         self.undo_stack.indexChanged.connect(self.canvas_view.redraw_scene)
 
