@@ -85,7 +85,8 @@ TRANSLATIONS = {
         "prop_visible": "Widoczny:",
         "snap_to_grid": "Przyciągaj obiekty do siatki",
         "modify_objects": "Zmiana obiektów",
-        "tool_stamp_tip": "Stempel: prawym przyciskiem zaznacz wzór, lewym maluj"
+        "tool_stamp_tip": "Stempel: prawym przyciskiem zaznacz wzór, lewym maluj",
+        "tileset_size_mismatch": "Wymiary obrazka ({w}×{h} px) nie dzielą się przez rozmiar kafelka ({ts} px).\nNiepełne kafelki na prawej i dolnej krawędzi zostaną pominięte."
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -173,7 +174,8 @@ TRANSLATIONS = {
         "prop_visible": "Visible:",
         "snap_to_grid": "Snap Objects to Grid",
         "modify_objects": "Modify Objects",
-        "tool_stamp_tip": "Stamp: right-drag to pick a pattern, left-click to paint"
+        "tool_stamp_tip": "Stamp: right-drag to pick a pattern, left-click to paint",
+        "tileset_size_mismatch": "The image size ({w}×{h} px) is not divisible by the tile size ({ts} px).\nIncomplete tiles on the right and bottom edges will be skipped."
     }
 }
 

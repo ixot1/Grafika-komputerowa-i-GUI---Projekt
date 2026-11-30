@@ -419,6 +419,12 @@ class MapForgeMainWindow(QMainWindow):
             self.palette_widget.use_fallback_tileset()
 
     def on_tileset_imported(self, path: str):
+        pm = self.palette_widget.tileset_pixmap
+        ts = self.palette_widget.tile_size
+        # Jeśli obrazek nie dzieli się na całe kafelki, końcówki po prawej/na dole zostaną pominięte
+        if pm.width() % ts != 0 or pm.height() % ts != 0:
+            QMessageBox.warning(self, self.loc.get("warning"),
+                                self.loc.get("tileset_size_mismatch", w=pm.width(), h=pm.height(), ts=ts))
         self.map_model.tileset_path = path
         self.canvas_view.redraw_scene()
         self.set_modified(True)
