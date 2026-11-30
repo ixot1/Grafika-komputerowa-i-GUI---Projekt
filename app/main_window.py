@@ -1,3 +1,5 @@
+import os
+
 from PySide6.QtWidgets import (QMainWindow, QDockWidget, QFileDialog, QMessageBox, QInputDialog, QApplication)
 from PySide6.QtGui import QAction, QKeySequence, QUndoStack
 from PySide6.QtCore import Qt
@@ -46,6 +48,9 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.map_modified.connect(self.on_map_modified)
         self.canvas_view.object_selected.connect(self.on_object_selected)
         self.canvas_view.object_moved.connect(self.on_object_moved)
+
+        self.palette_widget.tileset_imported.connect(self.on_tileset_imported)
+        self.palette_widget.tile_size_changed.connect(self.on_tile_size_changed)
 
         self.toolbar = EditorToolBar(self.tool_manager, self.loc, self)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
@@ -162,7 +167,10 @@ class MapForgeMainWindow(QMainWindow):
         h, ok2 = QInputDialog.getInt(self, "Wysokość", "Wysokość siatki:", 30, 5, 500)
         if not ok2: return
 
-        self.set_map_model(MapModel(width=w, height=h))
+        # Nowy projekt zachowuje aktualny tileset i rozmiar kafelka z palety
+        new_model = MapModel(width=w, height=h, tile_size=self.palette_widget.tile_size)
+        new_model.tileset_path = self.palette_widget.tileset_path
+        self.set_map_model(new_model)
 
     def set_map_model(self, map_model: MapModel):
         """Podmienia model mapy we wszystkich panelach (nowy projekt, otwarcie, import)."""
@@ -172,9 +180,28 @@ class MapForgeMainWindow(QMainWindow):
         self.properties_widget.map_model = map_model
         # Komendy na stosie dotyczą starego modelu, więc trzeba je usunąć
         self.undo_stack.clear()
+        self.load_tileset_for_model()
         self.canvas_view.redraw_scene()
         self.layers_widget.refresh_layers()
         self.properties_widget.show_map_properties()
+
+    def load_tileset_for_model(self):
+        """Ustawia w palecie rozmiar kafelka i tileset zapisany w modelu."""
+        self.palette_widget.set_tile_size(self.map_model.tile_size)
+        path = self.map_model.tileset_path
+        if not path:
+            self.palette_widget.use_fallback_tileset()
+        elif not os.path.exists(path) or not self.palette_widget.load_tileset(path):
+            QMessageBox.warning(self, self.loc.get("warning"), self.loc.get("tileset_missing", path=path))
+            self.palette_widget.use_fallback_tileset()
+
+    def on_tileset_imported(self, path: str):
+        self.map_model.tileset_path = path
+        self.canvas_view.redraw_scene()
+
+    def on_tile_size_changed(self, size: int):
+        self.map_model.tile_size = size
+        self.canvas_view.redraw_scene()
 
     def on_save_project(self):
         path, _ = QFileDialog.getSaveFileName(self, "Zapisz projekt", "", "JSON MapForge (*.json)")

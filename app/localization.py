@@ -51,7 +51,9 @@ TRANSLATIONS = {
         "theme_dark": "Ciemny",
         "theme_light": "Jasny",
         "theme_contrast": "Wysoki kontrast",
-        "language": "Język"
+        "language": "Język",
+        "warning": "Ostrzeżenie",
+        "tileset_missing": "Nie znaleziono pliku tilesetu:\n{path}\nUżyto domyślnego tilesetu."
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -105,7 +107,9 @@ TRANSLATIONS = {
         "theme_dark": "Dark",
         "theme_light": "Light",
         "theme_contrast": "High Contrast",
-        "language": "Language"
+        "language": "Language",
+        "warning": "Warning",
+        "tileset_missing": "Tileset file not found:\n{path}\nThe default tileset was used."
     }
 }
 

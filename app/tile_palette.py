@@ -32,10 +32,14 @@ def generate_fallback_tileset(tile_size: int = 32) -> QPixmap:
 
 class TilePaletteWidget(QWidget):
     tile_selected = Signal(int)
+    tileset_imported = Signal(str)
+    tile_size_changed = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.tile_size = 32
+        # Pusta ścieżka oznacza domyślny (wygenerowany) tileset
+        self.tileset_path: str = ""
         self.tileset_pixmap: QPixmap = generate_fallback_tileset(self.tile_size)
         self.selected_tile_id: int = 0
         self.tiles_list: list[QPixmap] = []
@@ -74,16 +78,44 @@ class TilePaletteWidget(QWidget):
 
     def on_size_changed(self, text: str):
         size = int(text.split("x")[0])
+        self._apply_tile_size(size)
+        self.tile_size_changed.emit(size)
+
+    def set_tile_size(self, size: int):
+        """Ustawia rozmiar kafelka z kodu (np. przy otwarciu projektu) bez wysyłania sygnału."""
+        text = f"{size}x{size}"
+        self.size_combo.blockSignals(True)
+        if self.size_combo.findText(text) < 0:
+            self.size_combo.addItem(text)
+        self.size_combo.setCurrentText(text)
+        self.size_combo.blockSignals(False)
+        self._apply_tile_size(size)
+
+    def _apply_tile_size(self, size: int):
         self.tile_size = size
+        if not self.tileset_path:
+            self.tileset_pixmap = generate_fallback_tileset(size)
         self.reload_tileset()
 
     def on_import_clicked(self):
         file_path, _ = QFileDialog.getOpenFileName(self, "Import Tileset PNG", "", "Obrazy (*.png *.jpg *.jpeg)")
-        if file_path:
-            pm = QPixmap(file_path)
-            if not pm.isNull():
-                self.tileset_pixmap = pm
-                self.reload_tileset()
+        if file_path and self.load_tileset(file_path):
+            self.tileset_imported.emit(file_path)
+
+    def load_tileset(self, file_path: str) -> bool:
+        """Wczytuje tileset z pliku. Zwraca False, jeśli obrazka nie da się otworzyć."""
+        pm = QPixmap(file_path)
+        if pm.isNull():
+            return False
+        self.tileset_path = file_path
+        self.tileset_pixmap = pm
+        self.reload_tileset()
+        return True
+
+    def use_fallback_tileset(self):
+        self.tileset_path = ""
+        self.tileset_pixmap = generate_fallback_tileset(self.tile_size)
+        self.reload_tileset()
 
     def reload_tileset(self):
         self.tiles_list.clear()

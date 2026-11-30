@@ -48,3 +48,15 @@ def test_project_save_load(tmp_path):
     assert loaded_model.get_tile(loaded_model.layers[0].id, 1, 1) == 42
     assert len(loaded_model.objects) == 1
     assert loaded_model.objects[0].name == "PlayerSpawn"
+
+
+def test_tileset_path_saved_in_project(tmp_path):
+    model = MapModel(width=5, height=5, tile_size=16)
+    model.tileset_path = "C:/tilesets/forest.png"
+
+    file_path = os.path.join(tmp_path, "map.json")
+    save_project_to_json(model, file_path)
+
+    loaded_model = load_project_from_json(file_path)
+    assert loaded_model.tileset_path == "C:/tilesets/forest.png"
+    assert loaded_model.tile_size == 16
