@@ -19,9 +19,12 @@ class LayersPanelWidget(QWidget):
         layout.setContentsMargins(4, 4, 4, 4)
 
         btn_box = QHBoxLayout()
-        self.btn_add = QPushButton(f"+ {self.loc.get('add_layer')}")
+        # Krótkie napisy na przyciskach (panel jest wąski), pełny opis w dymku
+        self.btn_add = QPushButton(f"+ {self.loc.get('add')}")
+        self.btn_add.setToolTip(self.loc.get("add_layer"))
         self.btn_add.clicked.connect(self.on_add_layer)
-        self.btn_rem = QPushButton(f"- {self.loc.get('remove_layer')}")
+        self.btn_rem = QPushButton(f"- {self.loc.get('delete')}")
+        self.btn_rem.setToolTip(self.loc.get("remove_layer"))
         self.btn_rem.clicked.connect(self.on_remove_layer)
 
         btn_box.addWidget(self.btn_add)
