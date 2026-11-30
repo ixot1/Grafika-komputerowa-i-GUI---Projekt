@@ -298,6 +298,16 @@ class CanvasView(QGraphicsView):
     def wheelEvent(self, event: QWheelEvent):
         angle = event.angleDelta().y()
         factor = 1.15 if angle > 0 else 0.85
+        self.zoom_by(factor)
+
+    def zoom_by(self, factor: float):
         self.zoom_level *= factor
         self.scale(factor, factor)
-        self.zoom_changed.emit(int(self.zoom_level * 100))
+        self.zoom_changed.emit(round(self.zoom_level * 100))
+
+    def fit_map(self):
+        """Skaluje widok tak, żeby cała mapa zmieściła się w oknie."""
+        self.fitInView(self.scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+        # fitInView sam ustawia skalę, więc odczytujemy ją z transformacji widoku
+        self.zoom_level = self.transform().m11()
+        self.zoom_changed.emit(round(self.zoom_level * 100))

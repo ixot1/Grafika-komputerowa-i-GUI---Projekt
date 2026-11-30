@@ -163,6 +163,23 @@ class MapForgeMainWindow(QMainWindow):
         menu_edit.addAction(act_select_all)
 
         menu_view = mb.addMenu(self.loc.get("view"))
+        act_zoom_in = QAction(self.loc.get("zoom_in"), self)
+        # Ctrl+= działa na klawiaturze bez wciskania Shift (ten sam klawisz co "+")
+        act_zoom_in.setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
+        act_zoom_in.triggered.connect(lambda: self.canvas_view.zoom_by(1.15))
+        menu_view.addAction(act_zoom_in)
+
+        act_zoom_out = QAction(self.loc.get("zoom_out"), self)
+        act_zoom_out.setShortcut(QKeySequence("Ctrl+-"))
+        act_zoom_out.triggered.connect(lambda: self.canvas_view.zoom_by(0.85))
+        menu_view.addAction(act_zoom_out)
+
+        act_fit = QAction(self.loc.get("fit_window"), self)
+        act_fit.setShortcut(QKeySequence("Ctrl+0"))
+        act_fit.triggered.connect(self.canvas_view.fit_map)
+        menu_view.addAction(act_fit)
+
+        menu_view.addSeparator()
         act_grid = QAction(self.loc.get("toggle_grid"), self)
         act_grid.setCheckable(True)
         act_grid.setChecked(True)
