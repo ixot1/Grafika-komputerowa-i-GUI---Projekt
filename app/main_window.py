@@ -29,6 +29,8 @@ class MapForgeMainWindow(QMainWindow):
         self.undo_stack = QUndoStack(self)
 
         self.map_model = MapModel()
+        # Ścieżka pliku, do którego zapisuje "Zapisz" (None = projekt jeszcze niezapisany)
+        self.current_file_path = None
         self.tool_manager = ToolManager()
 
         self.init_ui()
@@ -99,6 +101,16 @@ class MapForgeMainWindow(QMainWindow):
         act_save.setShortcut(QKeySequence("Ctrl+S"))
         act_save.triggered.connect(self.on_save_project)
         menu_file.addAction(act_save)
+
+        act_save_as = QAction(self.loc.get("save_as"), self)
+        act_save_as.setShortcut(QKeySequence("Ctrl+Shift+S"))
+        act_save_as.triggered.connect(self.on_save_project_as)
+        menu_file.addAction(act_save_as)
+
+        menu_file.addSeparator()
+        act_tileset = QAction(self.loc.get("import_tileset"), self)
+        act_tileset.triggered.connect(self.palette_widget.on_import_clicked)
+        menu_file.addAction(act_tileset)
 
         act_tiled = QAction(self.loc.get("import_tiled"), self)
         act_tiled.triggered.connect(self.on_import_tiled)
@@ -180,9 +192,10 @@ class MapForgeMainWindow(QMainWindow):
         new_model.tileset_path = self.palette_widget.tileset_path
         self.set_map_model(new_model)
 
-    def set_map_model(self, map_model: MapModel):
+    def set_map_model(self, map_model: MapModel, file_path=None):
         """Podmienia model mapy we wszystkich panelach (nowy projekt, otwarcie, import)."""
         self.map_model = map_model
+        self.current_file_path = file_path
         self.canvas_view.map_model = map_model
         self.layers_widget.map_model = map_model
         self.properties_widget.map_model = map_model
@@ -211,17 +224,31 @@ class MapForgeMainWindow(QMainWindow):
         self.map_model.tile_size = size
         self.canvas_view.redraw_scene()
 
-    def on_save_project(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Zapisz projekt", "", "JSON MapForge (*.json)")
-        if path:
-            save_project_to_json(self.map_model, path)
-            QMessageBox.information(self, "Zapis", "Projekt zapisano pomyślnie!")
+    def on_save_project(self) -> bool:
+        """Zapisuje do bieżącego pliku. Zwraca True, jeśli projekt został zapisany."""
+        if self.current_file_path is None:
+            return self.on_save_project_as()
+        return self.save_to_file(self.current_file_path)
+
+    def on_save_project_as(self) -> bool:
+        path, _ = QFileDialog.getSaveFileName(self, self.loc.get("save_as"), "", "JSON MapForge (*.json)")
+        if not path:
+            return False
+        return self.save_to_file(path)
+
+    def save_to_file(self, path: str) -> bool:
+        if not save_project_to_json(self.map_model, path):
+            QMessageBox.critical(self, self.loc.get("error"), self.loc.get("save_failed", path=path))
+            return False
+        self.current_file_path = path
+        self.status_bar.showMessage(self.loc.get("project_saved", path=path), 3000)
+        return True
 
     def on_open_project(self):
         path, _ = QFileDialog.getOpenFileName(self, "Otwórz projekt", "", "JSON MapForge (*.json)")
         if path:
             try:
-                self.set_map_model(load_project_from_json(path))
+                self.set_map_model(load_project_from_json(path), path)
             except Exception as e:
                 QMessageBox.critical(self, "Błąd", f"Nie udało się wczytać pliku: {e}")
 
