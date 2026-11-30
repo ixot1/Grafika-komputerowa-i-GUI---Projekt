@@ -67,6 +67,8 @@ class MapForgeMainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_layers)
 
         self.layers_widget.layer_changed.connect(self.canvas_view.redraw_scene)
+        # Po cofnięciu/ponowieniu model się zmienia, więc trzeba przerysować mapę
+        self.undo_stack.indexChanged.connect(self.canvas_view.redraw_scene)
 
         self.create_menus()
 
@@ -142,12 +144,19 @@ class MapForgeMainWindow(QMainWindow):
         h, ok2 = QInputDialog.getInt(self, "Wysokość", "Wysokość siatki:", 30, 5, 500)
         if not ok2: return
 
-        self.map_model = MapModel(width=w, height=h)
-        self.canvas_view.map_model = self.map_model
-        self.layers_widget.map_model = self.map_model
-        self.properties_widget.map_model = self.map_model
+        self.set_map_model(MapModel(width=w, height=h))
+
+    def set_map_model(self, map_model: MapModel):
+        """Podmienia model mapy we wszystkich panelach (nowy projekt, otwarcie, import)."""
+        self.map_model = map_model
+        self.canvas_view.map_model = map_model
+        self.layers_widget.map_model = map_model
+        self.properties_widget.map_model = map_model
+        # Komendy na stosie dotyczą starego modelu, więc trzeba je usunąć
+        self.undo_stack.clear()
         self.canvas_view.redraw_scene()
         self.layers_widget.refresh_layers()
+        self.properties_widget.show_map_properties()
 
     def on_save_project(self):
         path, _ = QFileDialog.getSaveFileName(self, "Zapisz projekt", "", "JSON MapForge (*.json)")
@@ -159,12 +168,7 @@ class MapForgeMainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Otwórz projekt", "", "JSON MapForge (*.json)")
         if path:
             try:
-                self.map_model = load_project_from_json(path)
-                self.canvas_view.map_model = self.map_model
-                self.layers_widget.map_model = self.map_model
-                self.properties_widget.map_model = self.map_model
-                self.canvas_view.redraw_scene()
-                self.layers_widget.refresh_layers()
+                self.set_map_model(load_project_from_json(path))
             except Exception as e:
                 QMessageBox.critical(self, "Błąd", f"Nie udało się wczytać pliku: {e}")
 
@@ -178,11 +182,6 @@ class MapForgeMainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Importuj Tiled TMJ", "", "Tiled Map (*.tmj *.json)")
         if path:
             try:
-                self.map_model = import_tiled_tmj(path)
-                self.canvas_view.map_model = self.map_model
-                self.layers_widget.map_model = self.map_model
-                self.properties_widget.map_model = self.map_model
-                self.canvas_view.redraw_scene()
-                self.layers_widget.refresh_layers()
+                self.set_map_model(import_tiled_tmj(path))
             except Exception as e:
                 QMessageBox.critical(self, "Błąd importu Tiled", str(e))
