@@ -77,7 +77,7 @@ class MapForgeMainWindow(QMainWindow):
         self.dock_props.setWidget(self.properties_widget)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_props)
 
-        self.layers_widget = LayersPanelWidget(self.map_model, self)
+        self.layers_widget = LayersPanelWidget(self.map_model, self.loc, self)
         self.dock_layers = QDockWidget(self.loc.get("layer_manager"), self)
         self.dock_layers.setWidget(self.layers_widget)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_layers)

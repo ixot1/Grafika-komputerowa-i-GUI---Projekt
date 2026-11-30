@@ -50,6 +50,18 @@ def test_project_save_load(tmp_path):
     assert loaded_model.objects[0].name == "PlayerSpawn"
 
 
+def test_move_layer():
+    model = MapModel()
+    bottom, middle, top = [layer.id for layer in model.layers]
+
+    assert model.move_layer(bottom, 1) is True
+    assert [layer.id for layer in model.layers] == [middle, bottom, top]
+
+    # Najwyższej warstwy nie da się przesunąć wyżej
+    assert model.move_layer(top, 1) is False
+    assert model.move_layer("missing", 1) is False
+
+
 def test_duplicate_object():
     obj = MapObject(name="Tree", x=10, y=20, color="#00ff00")
     copy = obj.duplicate(32, 32)

@@ -160,6 +160,18 @@ class MapModel:
             self.active_layer_id = self.layers[0].id
         return True
 
+    def move_layer(self, layer_id: str, offset: int) -> bool:
+        """Przesuwa warstwę w liście o offset (+1 = wyżej, czyli rysowana nad następną warstwą)."""
+        layer = self.get_layer_by_id(layer_id)
+        if layer is None:
+            return False
+        index = self.layers.index(layer)
+        new_index = index + offset
+        if not 0 <= new_index < len(self.layers):
+            return False
+        self.layers[index], self.layers[new_index] = self.layers[new_index], self.layers[index]
+        return True
+
     def get_layer_by_id(self, layer_id: str) -> Optional[Layer]:
         for layer in self.layers:
             if layer.id == layer_id:

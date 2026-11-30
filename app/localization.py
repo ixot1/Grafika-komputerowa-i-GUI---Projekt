@@ -63,7 +63,12 @@ TRANSLATIONS = {
         "lang_en": "English",
         "restart_required": "Język zostanie zmieniony po ponownym uruchomieniu programu.",
         "about_description": "Edytor map 2D z kafelków.<br>Projekt na przedmiot Grafika komputerowa i GUI (PWr).",
-        "authors": "Autorzy"
+        "authors": "Autorzy",
+        "layer_lock": "Zablokuj / odblokuj warstwę",
+        "layer_up": "Przesuń warstwę wyżej",
+        "layer_down": "Przesuń warstwę niżej",
+        "rename_layer": "Zmień nazwę warstwy",
+        "cannot_remove_last_layer": "Nie można usunąć jedynej warstwy!"
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -129,7 +134,12 @@ TRANSLATIONS = {
         "lang_en": "English",
         "restart_required": "The language will change after restarting the application.",
         "about_description": "A 2D tile map editor.<br>Project for the Computer Graphics and GUI course (PWr).",
-        "authors": "Authors"
+        "authors": "Authors",
+        "layer_lock": "Lock / unlock layer",
+        "layer_up": "Move layer up",
+        "layer_down": "Move layer down",
+        "rename_layer": "Rename layer",
+        "cannot_remove_last_layer": "You cannot remove the only layer!"
     }
 }
 
