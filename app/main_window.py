@@ -1,7 +1,7 @@
 import os
 
 from PySide6.QtWidgets import (QMainWindow, QDockWidget, QFileDialog, QMessageBox, QInputDialog, QApplication)
-from PySide6.QtGui import QAction, QKeySequence, QUndoStack
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QUndoStack
 from PySide6.QtCore import Qt
 
 from app.map_model import MapModel
@@ -186,6 +186,28 @@ class MapForgeMainWindow(QMainWindow):
         act_grid.triggered.connect(self.on_toggle_grid)
         menu_view.addAction(act_grid)
 
+        menu_settings = mb.addMenu(self.loc.get("settings"))
+        menu_theme = menu_settings.addMenu(self.loc.get("theme"))
+        # QActionGroup sprawia, że zaznaczona może być tylko jedna opcja naraz
+        theme_group = QActionGroup(self)
+        for theme_name, loc_key in [("dark", "theme_dark"), ("light", "theme_light"), ("contrast", "theme_contrast")]:
+            act = QAction(self.loc.get(loc_key), self)
+            act.setCheckable(True)
+            act.setChecked(self.settings.get("theme") == theme_name)
+            act.triggered.connect(lambda checked, t=theme_name: self.on_theme_selected(t))
+            theme_group.addAction(act)
+            menu_theme.addAction(act)
+
+        menu_language = menu_settings.addMenu(self.loc.get("language"))
+        language_group = QActionGroup(self)
+        for lang, loc_key in [("PL", "lang_pl"), ("EN", "lang_en")]:
+            act = QAction(self.loc.get(loc_key), self)
+            act.setCheckable(True)
+            act.setChecked(self.loc.lang == lang)
+            act.triggered.connect(lambda checked, l=lang: self.on_language_selected(l))
+            language_group.addAction(act)
+            menu_language.addAction(act)
+
     def on_cursor_moved(self, gx: int, gy: int):
         self.status_bar.update_coords(gx, gy)
 
@@ -295,6 +317,21 @@ class MapForgeMainWindow(QMainWindow):
         # Odświeżamy pola X/Y, jeśli panel pokazuje właśnie ten obiekt
         if self.properties_widget.current_object is map_obj:
             self.properties_widget.show_object_properties(map_obj)
+
+    def on_theme_selected(self, theme_name: str):
+        apply_theme(QApplication.instance(), theme_name)
+        self.settings["theme"] = theme_name
+        save_settings(self.settings)
+
+    def on_language_selected(self, lang: str):
+        if lang == self.loc.lang:
+            return
+        self.settings["language"] = lang
+        save_settings(self.settings)
+        # Teksty interfejsu są ustawiane przy starcie, więc nowy język działa po ponownym uruchomieniu.
+        # Komunikat pokazujemy już w wybranym języku.
+        new_loc = LocalizationManager(lang)
+        QMessageBox.information(self, new_loc.get("language"), new_loc.get("restart_required"))
 
     def on_toggle_grid(self, checked: bool):
         self.canvas_view.grid_visible = checked

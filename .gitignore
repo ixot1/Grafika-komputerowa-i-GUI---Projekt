@@ -24,3 +24,6 @@ __pycache__/
 .env
 .venv/
 venv/
+
+# Local app settings
+mapforge_settings.json

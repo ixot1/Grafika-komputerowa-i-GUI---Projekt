@@ -57,7 +57,11 @@ TRANSLATIONS = {
         "error": "Błąd",
         "project_saved": "Zapisano projekt: {path}",
         "save_failed": "Nie udało się zapisać projektu:\n{path}",
-        "untitled": "Bez nazwy"
+        "untitled": "Bez nazwy",
+        "settings": "Ustawienia",
+        "lang_pl": "Polski",
+        "lang_en": "English",
+        "restart_required": "Język zostanie zmieniony po ponownym uruchomieniu programu."
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -117,7 +121,11 @@ TRANSLATIONS = {
         "error": "Error",
         "project_saved": "Project saved: {path}",
         "save_failed": "Could not save the project:\n{path}",
-        "untitled": "Untitled"
+        "untitled": "Untitled",
+        "settings": "Settings",
+        "lang_pl": "Polski",
+        "lang_en": "English",
+        "restart_required": "The language will change after restarting the application."
     }
 }
 
