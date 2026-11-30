@@ -86,9 +86,14 @@ class CanvasView(QGraphicsView):
         for obj in self.map_model.objects:
             if not obj.visible:
                 continue
+            # Obiekty z ukrytej warstwy też są ukryte
+            obj_layer = self.map_model.get_layer_by_id(obj.layer_id)
+            if obj_layer is not None and not obj_layer.visible:
+                continue
             item = QGraphicsRectItem(0, 0, obj.width, obj.height)
             item.setPos(obj.x, obj.y)
             item.setRotation(obj.rotation)
+            item.setScale(obj.scale)
             item.setPen(QPen(QColor("#ffffff"), 2))
             item.setBrush(QBrush(QColor(obj.color)))
             item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)

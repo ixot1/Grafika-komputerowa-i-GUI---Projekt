@@ -68,7 +68,21 @@ TRANSLATIONS = {
         "layer_up": "Przesuń warstwę wyżej",
         "layer_down": "Przesuń warstwę niżej",
         "rename_layer": "Zmień nazwę warstwy",
-        "cannot_remove_last_layer": "Nie można usunąć jedynej warstwy!"
+        "cannot_remove_last_layer": "Nie można usunąć jedynej warstwy!",
+        "map_properties": "Właściwości mapy",
+        "object": "Obiekt",
+        "prop_name": "Nazwa:",
+        "prop_grid_width": "Szerokość (kafelki):",
+        "prop_grid_height": "Wysokość (kafelki):",
+        "prop_tile_size": "Kafelek (px):",
+        "prop_x": "Poz X (px):",
+        "prop_y": "Poz Y (px):",
+        "prop_width": "Szerokość:",
+        "prop_height": "Wysokość:",
+        "prop_rotation": "Obrót (°):",
+        "prop_scale": "Skala:",
+        "prop_layer": "Warstwa:",
+        "prop_visible": "Widoczny:"
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -139,7 +153,21 @@ TRANSLATIONS = {
         "layer_up": "Move layer up",
         "layer_down": "Move layer down",
         "rename_layer": "Rename layer",
-        "cannot_remove_last_layer": "You cannot remove the only layer!"
+        "cannot_remove_last_layer": "You cannot remove the only layer!",
+        "map_properties": "Map Properties",
+        "object": "Object",
+        "prop_name": "Name:",
+        "prop_grid_width": "Width (tiles):",
+        "prop_grid_height": "Height (tiles):",
+        "prop_tile_size": "Tile (px):",
+        "prop_x": "Pos X (px):",
+        "prop_y": "Pos Y (px):",
+        "prop_width": "Width:",
+        "prop_height": "Height:",
+        "prop_rotation": "Rotation (°):",
+        "prop_scale": "Scale:",
+        "prop_layer": "Layer:",
+        "prop_visible": "Visible:"
     }
 }
 

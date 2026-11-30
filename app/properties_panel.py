@@ -1,15 +1,17 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QFormLayout, QLineEdit, QDoubleSpinBox, QCheckBox, QComboBox, QPushButton, QColorDialog
 from PySide6.QtCore import Signal
 from app.map_model import MapModel, MapObject
+from app.localization import LocalizationManager
 from typing import Optional
 
 
 class PropertiesPanelWidget(QWidget):
     property_changed = Signal()
 
-    def __init__(self, map_model: MapModel, parent=None):
+    def __init__(self, map_model: MapModel, loc: LocalizationManager, parent=None):
         super().__init__(parent)
         self.map_model = map_model
+        self.loc = loc
         self.current_object: Optional[MapObject] = None
         self.init_ui()
 
@@ -17,7 +19,7 @@ class PropertiesPanelWidget(QWidget):
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setContentsMargins(4, 4, 4, 4)
 
-        self.title_label = QLabel("<b>Właściwości Mapy</b>")
+        self.title_label = QLabel()
         self.main_layout.addWidget(self.title_label)
 
         self.form_layout = QFormLayout()
@@ -29,17 +31,20 @@ class PropertiesPanelWidget(QWidget):
     def show_map_properties(self):
         self.current_object = None
         self._clear_form()
-        self.title_label.setText("<b>Właściwości Mapy</b>")
+        self.title_label.setText(f"<b>{self.loc.get('map_properties')}</b>")
 
-        self.form_layout.addRow("Nazwa:", QLabel(self.map_model.name))
-        self.form_layout.addRow("Szerokość (grid):", QLabel(str(self.map_model.width)))
-        self.form_layout.addRow("Wysokość (grid):", QLabel(str(self.map_model.height)))
-        self.form_layout.addRow("Kafel (px):", QLabel(str(self.map_model.tile_size)))
+        self.txt_map_name = QLineEdit(self.map_model.name)
+        self.txt_map_name.editingFinished.connect(self._on_update_map)
+
+        self.form_layout.addRow(self.loc.get("prop_name"), self.txt_map_name)
+        self.form_layout.addRow(self.loc.get("prop_grid_width"), QLabel(str(self.map_model.width)))
+        self.form_layout.addRow(self.loc.get("prop_grid_height"), QLabel(str(self.map_model.height)))
+        self.form_layout.addRow(self.loc.get("prop_tile_size"), QLabel(str(self.map_model.tile_size)))
 
     def show_object_properties(self, map_obj: MapObject):
         self.current_object = map_obj
         self._clear_form()
-        self.title_label.setText(f"<b>Obiekt: {map_obj.name}</b>")
+        self.title_label.setText(f"<b>{self.loc.get('object')}: {map_obj.name}</b>")
 
         self.txt_name = QLineEdit(map_obj.name)
         self.txt_name.editingFinished.connect(self._on_update_obj)
@@ -69,17 +74,32 @@ class PropertiesPanelWidget(QWidget):
         self.spn_rot.setValue(map_obj.rotation)
         self.spn_rot.valueChanged.connect(self._on_update_obj)
 
+        self.spn_scale = QDoubleSpinBox()
+        self.spn_scale.setRange(0.1, 10)
+        self.spn_scale.setSingleStep(0.1)
+        self.spn_scale.setValue(map_obj.scale)
+        self.spn_scale.valueChanged.connect(self._on_update_obj)
+
+        # Lista warstw: wyświetlamy nazwę, a w danych elementu trzymamy id warstwy
+        self.cmb_layer = QComboBox()
+        for layer in self.map_model.layers:
+            self.cmb_layer.addItem(layer.name, layer.id)
+        self.cmb_layer.setCurrentIndex(max(0, self.cmb_layer.findData(map_obj.layer_id)))
+        self.cmb_layer.currentIndexChanged.connect(self._on_update_obj)
+
         self.chk_vis = QCheckBox()
         self.chk_vis.setChecked(map_obj.visible)
         self.chk_vis.toggled.connect(self._on_update_obj)
 
-        self.form_layout.addRow("Nazwa:", self.txt_name)
-        self.form_layout.addRow("Poz X (px):", self.spn_x)
-        self.form_layout.addRow("Poz Y (px):", self.spn_y)
-        self.form_layout.addRow("Szerokość:", self.spn_w)
-        self.form_layout.addRow("Wysokość:", self.spn_h)
-        self.form_layout.addRow("Obrót (deg):", self.spn_rot)
-        self.form_layout.addRow("Widoczny:", self.chk_vis)
+        self.form_layout.addRow(self.loc.get("prop_name"), self.txt_name)
+        self.form_layout.addRow(self.loc.get("prop_x"), self.spn_x)
+        self.form_layout.addRow(self.loc.get("prop_y"), self.spn_y)
+        self.form_layout.addRow(self.loc.get("prop_width"), self.spn_w)
+        self.form_layout.addRow(self.loc.get("prop_height"), self.spn_h)
+        self.form_layout.addRow(self.loc.get("prop_rotation"), self.spn_rot)
+        self.form_layout.addRow(self.loc.get("prop_scale"), self.spn_scale)
+        self.form_layout.addRow(self.loc.get("prop_layer"), self.cmb_layer)
+        self.form_layout.addRow(self.loc.get("prop_visible"), self.chk_vis)
 
     def _clear_form(self):
         while self.form_layout.count():
@@ -87,6 +107,12 @@ class PropertiesPanelWidget(QWidget):
             widget = item.widget()
             if widget:
                 widget.deleteLater()
+
+    def _on_update_map(self):
+        name = self.txt_map_name.text().strip()
+        if name and name != self.map_model.name:
+            self.map_model.name = name
+            self.property_changed.emit()
 
     def _on_update_obj(self):
         if not self.current_object:
@@ -97,5 +123,7 @@ class PropertiesPanelWidget(QWidget):
         self.current_object.width = self.spn_w.value()
         self.current_object.height = self.spn_h.value()
         self.current_object.rotation = self.spn_rot.value()
+        self.current_object.scale = self.spn_scale.value()
+        self.current_object.layer_id = self.cmb_layer.currentData()
         self.current_object.visible = self.chk_vis.isChecked()
         self.property_changed.emit()
