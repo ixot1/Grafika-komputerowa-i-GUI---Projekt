@@ -18,9 +18,9 @@ out/
 # Python
 __pycache__/
 *.pyc
-
-# Java
-*.class
+.pytest_cache/
 
 # Environment
 .env
+.venv/
+venv/
