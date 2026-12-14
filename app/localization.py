@@ -100,7 +100,10 @@ TRANSLATIONS = {
         "export_done": "Mapa została wyeksportowana.",
         "export_failed": "Nie udało się zapisać obrazka:\n{path}",
         "import_png": "Importuj PNG",
-        "search_tiles": "Szukaj / filtr ID..."
+        "search_tiles": "Szukaj / filtr ID...",
+        "stamp_no_pattern": "Stempel: najpierw zaznacz wzór, przeciągając po mapie PRAWYM przyciskiem myszy",
+        "stamp_pattern_empty": "Stempel: zaznaczony obszar aktywnej warstwy jest pusty - wybierz warstwę, na której są kafelki",
+        "stamp_pattern_saved": "Stempel: wzór zapisany - teraz maluj nim LEWYM przyciskiem myszy"
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -203,7 +206,10 @@ TRANSLATIONS = {
         "export_done": "The map has been exported.",
         "export_failed": "Could not save the image:\n{path}",
         "import_png": "Import PNG",
-        "search_tiles": "Search / filter ID..."
+        "search_tiles": "Search / filter ID...",
+        "stamp_no_pattern": "Stamp: first pick a pattern by dragging over the map with the RIGHT mouse button",
+        "stamp_pattern_empty": "Stamp: the selected area of the active layer is empty - choose the layer that has tiles",
+        "stamp_pattern_saved": "Stamp: pattern saved - now paint with the LEFT mouse button"
     }
 }
 

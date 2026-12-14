@@ -2,7 +2,7 @@ from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsRectItem, 
 from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QMouseEvent, QWheelEvent
 from PySide6.QtCore import Qt, Signal
 from app.map_model import MapModel
-from app.tools import ToolManager, ToolType
+from app.tools import ToolManager, ToolType, is_pattern_empty
 from app.tile_palette import TilePaletteWidget
 
 # Kolejność rysowania (zValue): większa wartość = wyżej.
@@ -28,6 +28,8 @@ class CanvasView(QGraphicsView):
     selection_transform_requested = Signal(float, float, float)
     # Lista zmian kafelków (x, y, stary kafelek, nowy kafelek) z jednego pociągnięcia
     map_modified = Signal(list)
+    # Podpowiedź dla użytkownika na pasku stanu (klucz tłumaczenia), np. "stamp_no_pattern"
+    status_message = Signal(str)
 
     def __init__(self, map_model: MapModel, tool_manager: ToolManager, palette: TilePaletteWidget, parent=None):
         super().__init__(parent)
@@ -328,6 +330,10 @@ class CanvasView(QGraphicsView):
 
     def paint_stamp(self, gx: int, gy: int):
         """Narzędzie Stempel: maluje wzór tak, że jego lewy górny róg jest w kratce (gx, gy)."""
+        if not self.tool_manager.clipboard_stamp:
+            # Nie ma jeszcze wzoru - podpowiadamy, jak go zaznaczyć
+            self.status_message.emit("stamp_no_pattern")
+            return
         self.last_stamp_cell = (gx, gy)
         for dy, row in enumerate(self.tool_manager.clipboard_stamp):
             for dx, tile_id in enumerate(row):
@@ -344,10 +350,18 @@ class CanvasView(QGraphicsView):
         y1 = max(0, min(sy, ey))
         x2 = min(self.map_model.width - 1, max(sx, ex))
         y2 = min(self.map_model.height - 1, max(sy, ey))
-        if x1 <= x2 and y1 <= y2:
-            self.tool_manager.clipboard_stamp = self.map_model.copy_region(self.map_model.active_layer_id, x1, y1, x2, y2)
         self.stamp_select_start = None
         self.remove_preview_rect()
+        if x1 > x2 or y1 > y2:
+            return  # zaznaczenie całkiem poza mapą
+
+        pattern = self.map_model.copy_region(self.map_model.active_layer_id, x1, y1, x2, y2)
+        if is_pattern_empty(pattern):
+            # Pustego wzoru nie zapisujemy, żeby nie skasować poprzedniego
+            self.status_message.emit("stamp_pattern_empty")
+            return
+        self.tool_manager.clipboard_stamp = pattern
+        self.status_message.emit("stamp_pattern_saved")
 
     # ================================================================
     # Zaznaczanie i przesuwanie obiektów

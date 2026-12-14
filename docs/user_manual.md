@@ -45,7 +45,7 @@ MapForge 2D służy do tworzenia map 2D do gier z kafelków (tile map): podłoż
 | Gumka | `E` | usuwa kafelki |
 | Prostokąt | `U` | przeciągnij, żeby wypełnić prostokąt wybranym kafelkiem |
 | Wypełnianie | `G` | wypełnia spójny obszar tego samego kafelka |
-| Stempel | `S` | **prawym** przyciskiem przeciągnij po mapie, żeby skopiować wzór; **lewym** maluj tym wzorem |
+| Stempel | `S` | **prawym** przyciskiem przeciągnij po mapie, żeby skopiować wzór; **lewym** maluj tym wzorem. Wzór bierze się z aktywnej warstwy; podpowiedzi pojawiają się na pasku stanu |
 | Przesuwanie widoku | `H` | przeciągnij, żeby przesunąć mapę (działa też środkowy przycisk myszy) |
 | Dodawanie obiektu | — | kliknij na mapie, żeby postawić nowy obiekt |
 

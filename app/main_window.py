@@ -102,6 +102,7 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.object_moved.connect(self.on_object_moved)
         self.canvas_view.add_object_requested.connect(self.on_add_object_requested)
         self.canvas_view.selection_transform_requested.connect(self.on_transform_selected)
+        self.canvas_view.status_message.connect(self.show_status_message)
 
         # Panele -> okno główne
         self.toolbar.tool_changed.connect(self.status_bar.update_tool)
@@ -112,6 +113,10 @@ class MapForgeMainWindow(QMainWindow):
 
         # Po każdej zmianie na stosie cofania (nowa zmiana, Ctrl+Z, Ctrl+Y) odświeżamy widok
         self.undo_stack.indexChanged.connect(self.on_undo_index_changed)
+
+    def show_status_message(self, loc_key: str):
+        """Pokazuje na pasku stanu przetłumaczony komunikat przez 4 sekundy."""
+        self.status_bar.showMessage(self.loc.get(loc_key), 4000)
 
     def add_menu_action(self, menu, loc_key: str, slot, shortcut: str = "") -> QAction:
         """Tworzy pozycję menu z tekstem z tłumaczeń, podpina ją pod funkcję slot i dodaje skrót."""
