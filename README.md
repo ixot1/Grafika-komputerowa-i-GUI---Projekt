@@ -7,6 +7,7 @@ Projekt przygotowany na przedmiot Grafika Komputerowa i GUI (PWr).
 
 * Malowanie mapy kafelkami: ołówek, gumka, prostokąt, wypełnianie, stempel
 * Własny tileset z pliku PNG (kafelki 16, 32 lub 64 px) albo wbudowany zestaw domyślny
+* Paleta pokazuje cały tileset: kliknięcie wybiera kafelek, przeciągnięcie zaznacza kilka kafelków naraz (np. całe drzewo) i maluje nimi stemplem
 * Warstwy: widoczność, blokada, kolejność, zmiana nazwy
 * Obiekty na mapie: dodawanie, przeciąganie, obrót, kopiowanie i wklejanie, przyciąganie do siatki
 * Cofanie i ponawianie zmian (Ctrl+Z / Ctrl+Y)
@@ -17,7 +18,6 @@ Projekt przygotowany na przedmiot Grafika Komputerowa i GUI (PWr).
 ## Wymagania
 * Python 3.11+
 * PySide6
-* Pillow
 * pytest
 
 ## Instalacja i uruchomienie
@@ -65,3 +65,10 @@ docs/          dokumentacja
 ## Dokumentacja
 * [Instrukcja użytkownika](docs/user_manual.md): jak korzystać z programu
 * [Dokumentacja techniczna](docs/technical_documentation.md): architektura, moduły, format pliku projektu
+
+## Autorzy
+* Filip Frąszczak
+* Michał Gębka
+* Rafał Majchrowski
+* Jakub Włodarski
+* Mateusz Wróbel
