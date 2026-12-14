@@ -21,8 +21,14 @@ from app.image_export import export_map_to_png
 from app.tiled_import import import_tiled_tmj
 from app.commands import CommandPaintTiles, CommandModifyObjectProps, CommandAddObject, CommandRemoveObject
 
-# Autorzy wyświetlani w oknie "O programie"
-AUTHORS = ["Jakub Włodarski"]
+# Autorzy wyświetlani w oknie "O programie" (alfabetycznie według nazwiska)
+AUTHORS = [
+    "Filip Frąszczak",
+    "Michał Gębka",
+    "Rafał Majchrowski",
+    "Jakub Włodarski",
+    "Mateusz Wróbel",
+]
 
 
 class MapForgeMainWindow(QMainWindow):
