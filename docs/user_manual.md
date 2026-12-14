@@ -20,7 +20,7 @@ MapForge 2D służy do tworzenia map 2D do gier z kafelków (tile map): podłoż
 |---|---|
 | **Pasek menu** (u góry) | Plik, Edycja, Widok, Ustawienia, Pomoc |
 | **Pasek narzędzi** | wybór narzędzia do malowania lub edycji |
-| **Paleta kafelków** (lewa strona) | wybór kafelka do malowania, import tilesetu, rozmiar kafelka |
+| **Paleta kafelków** (lewa strona) | cały tileset jako obrazek: klik wybiera kafelek, przeciągnięcie zaznacza kilka kafelków (np. całe drzewo) i włącza Stempel; import tilesetu, rozmiar kafelka |
 | **Minimapa** (lewa strona) | podgląd całej mapy; kliknięcie przenosi widok w to miejsce |
 | **Płótno** (środek) | edytowana mapa |
 | **Właściwości** (prawa strona) | właściwości mapy lub zaznaczonego obiektu |

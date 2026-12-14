@@ -56,6 +56,12 @@ class EditorToolBar(QToolBar):
             self.button_group.addButton(btn)
             self.addWidget(btn)
 
+    def select_tool(self, tool_type: ToolType):
+        """Wybiera narzędzie z kodu tak, jakby użytkownik kliknął jego przycisk."""
+        for btn, (button_tool, _) in self.button_tools.items():
+            if button_tool == tool_type:
+                btn.click()
+
     def on_tool_selected(self, btn: QToolButton):
         tool_type, loc_key = self.button_tools[btn]
         self.tool_manager.set_tool(tool_type)

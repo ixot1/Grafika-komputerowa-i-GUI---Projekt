@@ -130,7 +130,7 @@ Klawisze `R` (obrót o 90°) i strzałki (przesunięcie o kratkę) obsługuje `k
 
 ### 3.4 Panele
 
-- **Paleta** (`tile_palette.py`) dzieli obrazek tilesetu na kafelki o rozmiarze z listy (16/32/64 px). Jeśli żaden plik nie jest wczytany, generuje domyślny tileset z 16 kolorowymi kafelkami. Wysyła sygnały `tileset_imported` i `tile_size_changed`.
+- **Paleta** (`tile_palette.py`) dzieli obrazek tilesetu na kafelki o rozmiarze z listy (16/32/64 px). Jeśli żaden plik nie jest wczytany, generuje domyślny tileset z 16 kolorowymi kafelkami. Tileset jest pokazany jako jeden obrazek (`TilesetView`, każdy kafelek powiększony do 32 px). Zaznaczony prostokąt zamienia na wzór funkcja `pattern_from_tileset_rect()` z `tools.py`; paleta wysyła go sygnałem `pattern_selected`, a okno główne przy kilku kafelkach włącza Stempel. Inne sygnały: `tileset_imported` i `tile_size_changed`.
 - **Warstwy** (`layers_panel.py`): checkbox przy warstwie to widoczność, przyciski służą do blokady, zmiany kolejności i nazwy. Lista jest odwrócona względem `MapModel.layers`, więc warstwa rysowana na wierzchu jest na górze listy.
 - **Właściwości** (`properties_panel.py`) pokazują właściwości mapy (edytowalna nazwa) albo zaznaczonego obiektu (nazwa, pozycja, rozmiar, obrót, skala, warstwa, widoczność).
 - **Minimapa** (`minimap.py`) to drugi `QGraphicsView` pokazujący **tę samą scenę** co płótno, dopasowaną `fitInView`. Nie trzeba więc niczego rysować dwa razy. Czerwona ramka (`drawForeground`) to obszar widoczny na płótnie, a kliknięcie centruje płótno w tym miejscu.

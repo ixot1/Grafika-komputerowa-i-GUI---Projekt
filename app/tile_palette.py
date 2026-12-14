@@ -1,8 +1,13 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QComboBox, QPushButton, QFileDialog, QHBoxLayout, QLineEdit
-from PySide6.QtGui import QPixmap, QIcon, QPainter, QColor, QImage
-from PySide6.QtCore import Qt, QSize, Signal
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QComboBox, QPushButton, QFileDialog, QHBoxLayout, QLabel, QScrollArea
+from PySide6.QtGui import QPixmap, QPainter, QColor, QImage, QPen, QMouseEvent
+from PySide6.QtCore import Qt, Signal
 from typing import Optional
 from app.localization import LocalizationManager
+from app.tools import pattern_from_tileset_rect
+
+# Rozmiar jednego kafelka w palecie na ekranie (px). Małe kafelki (16 px) są powiększane,
+# żeby dało się w nie trafić myszą.
+PALETTE_TILE_SIZE = 32
 
 
 def generate_fallback_tileset(tile_size: int = 32) -> QPixmap:
@@ -30,9 +35,91 @@ def generate_fallback_tileset(tile_size: int = 32) -> QPixmap:
     return QPixmap.fromImage(img)
 
 
+class TilesetView(QLabel):
+    """Obrazek całego tilesetu z siatką. Kliknięcie wybiera jeden kafelek,
+    a przeciągnięcie myszą - prostokąt kafelków (np. całe drzewo)."""
+
+    # Zaznaczony prostokąt w kratkach tilesetu: lewa, góra, prawa, dół (włącznie)
+    selection_finished = Signal(int, int, int, int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.cols = 0
+        self.rows = 0
+        self.drag_start = None          # kratka, w której wciśnięto przycisk
+        self.selection = (0, 0, 0, 0)   # aktualnie zaznaczony prostokąt
+        self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+
+    def set_tileset(self, pixmap: QPixmap, cols: int, rows: int):
+        """Pokazuje tileset przeskalowany tak, żeby każdy kafelek miał PALETTE_TILE_SIZE pikseli."""
+        self.cols = cols
+        self.rows = rows
+        width = cols * PALETTE_TILE_SIZE
+        height = rows * PALETTE_TILE_SIZE
+        # FastTransformation nie rozmywa pikseli (ważne przy grafice pixel-art)
+        scaled = pixmap.scaled(width, height, Qt.AspectRatioMode.IgnoreAspectRatio,
+                               Qt.TransformationMode.FastTransformation)
+        self.setPixmap(scaled)
+        self.setFixedSize(width, height)
+        self.selection = (0, 0, 0, 0)
+
+    def cell_at(self, event: QMouseEvent) -> tuple:
+        """Zamienia pozycję myszy na kratkę tilesetu (kolumna, wiersz), nie wychodząc poza obrazek."""
+        col = int(event.position().x() // PALETTE_TILE_SIZE)
+        row = int(event.position().y() // PALETTE_TILE_SIZE)
+        col = max(0, min(col, self.cols - 1))
+        row = max(0, min(row, self.rows - 1))
+        return col, row
+
+    def mousePressEvent(self, event: QMouseEvent):
+        if self.cols == 0:
+            return
+        self.drag_start = self.cell_at(event)
+        col, row = self.drag_start
+        self.selection = (col, row, col, row)
+        self.update()
+
+    def mouseMoveEvent(self, event: QMouseEvent):
+        if self.drag_start is None:
+            return
+        start_col, start_row = self.drag_start
+        col, row = self.cell_at(event)
+        self.selection = (min(start_col, col), min(start_row, row), max(start_col, col), max(start_row, row))
+        self.update()  # przerysuj żółtą ramkę
+
+    def mouseReleaseEvent(self, event: QMouseEvent):
+        if self.drag_start is None:
+            return
+        self.drag_start = None
+        x1, y1, x2, y2 = self.selection
+        self.selection_finished.emit(x1, y1, x2, y2)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)  # najpierw sam obrazek tilesetu
+        painter = QPainter(self)
+
+        # Delikatna siatka, żeby było widać granice kafelków
+        painter.setPen(QPen(QColor(0, 0, 0, 60), 1))
+        for c in range(self.cols + 1):
+            x = c * PALETTE_TILE_SIZE
+            painter.drawLine(x, 0, x, self.rows * PALETTE_TILE_SIZE)
+        for r in range(self.rows + 1):
+            y = r * PALETTE_TILE_SIZE
+            painter.drawLine(0, y, self.cols * PALETTE_TILE_SIZE, y)
+
+        # Żółta ramka wokół zaznaczonych kafelków
+        x1, y1, x2, y2 = self.selection
+        painter.setPen(QPen(QColor("#ffd400"), 3))
+        painter.drawRect(x1 * PALETTE_TILE_SIZE, y1 * PALETTE_TILE_SIZE,
+                         (x2 - x1 + 1) * PALETTE_TILE_SIZE, (y2 - y1 + 1) * PALETTE_TILE_SIZE)
+        painter.end()
+
+
 class TilePaletteWidget(QWidget):
     tileset_imported = Signal(str)
     tile_size_changed = Signal(int)
+    # Wybrane kafelki jako wzór (lista wierszy z numerami kafelków); jeden kafelek = [[id]]
+    pattern_selected = Signal(list)
 
     def __init__(self, loc: LocalizationManager, parent=None):
         super().__init__(parent)
@@ -41,8 +128,11 @@ class TilePaletteWidget(QWidget):
         # Pusta ścieżka oznacza domyślny (wygenerowany) tileset
         self.tileset_path: str = ""
         self.tileset_pixmap: QPixmap = generate_fallback_tileset(self.tile_size)
+        # Kafelek używany przez ołówek, prostokąt i wypełnianie
         self.selected_tile_id: int = 0
+        # Wycięte kafelki: indeks na liście = numer kafelka (używa ich płótno i eksport PNG)
         self.tiles_list: list[QPixmap] = []
+        self.cols = 0
 
         self.init_ui()
         self.reload_tileset()
@@ -63,18 +153,12 @@ class TilePaletteWidget(QWidget):
         top_h.addWidget(self.size_combo)
         layout.addLayout(top_h)
 
-        self.search_box = QLineEdit()
-        self.search_box.setPlaceholderText(self.loc.get("search_tiles"))
-        self.search_box.textChanged.connect(self.filter_tiles)
-        layout.addWidget(self.search_box)
-
-        self.list_widget = QListWidget()
-        self.list_widget.setViewMode(QListWidget.ViewMode.IconMode)
-        self.list_widget.setIconSize(QSize(48, 48))
-        self.list_widget.setResizeMode(QListWidget.ResizeMode.Adjust)
-        self.list_widget.setMovement(QListWidget.Movement.Static)
-        self.list_widget.itemClicked.connect(self.on_item_clicked)
-        layout.addWidget(self.list_widget)
+        # Obrazek tilesetu w polu z paskami przewijania (duże tilesety się nie mieszczą)
+        self.tileset_view = TilesetView()
+        self.tileset_view.selection_finished.connect(self.on_selection_finished)
+        scroll = QScrollArea()
+        scroll.setWidget(self.tileset_view)
+        layout.addWidget(scroll)
 
     def on_size_changed(self, text: str):
         size = int(text.split("x")[0])
@@ -118,45 +202,28 @@ class TilePaletteWidget(QWidget):
         self.reload_tileset()
 
     def reload_tileset(self):
+        """Tnie obrazek tilesetu na kafelki i pokazuje go w palecie."""
         self.tiles_list.clear()
-        self.list_widget.clear()
-
-        if self.tileset_pixmap.isNull():
-            return
-
-        w = self.tileset_pixmap.width()
-        h = self.tileset_pixmap.height()
         ts = self.tile_size
-        cols = w // ts
-        rows = h // ts
+        self.cols = self.tileset_pixmap.width() // ts
+        rows = self.tileset_pixmap.height() // ts
 
         # Kafelki numerujemy wierszami: od lewej do prawej, potem kolejny wiersz
-        tile_id = 0
         for r in range(rows):
-            for c in range(cols):
+            for c in range(self.cols):
                 # Wycinamy z obrazka kwadrat ts x ts zaczynający się w punkcie (c*ts, r*ts)
-                tile_pm = self.tileset_pixmap.copy(c * ts, r * ts, ts, ts)
-                self.tiles_list.append(tile_pm)
+                self.tiles_list.append(self.tileset_pixmap.copy(c * ts, r * ts, ts, ts))
 
-                item = QListWidgetItem(f"ID: {tile_id}")
-                item.setIcon(QIcon(tile_pm))
-                item.setData(Qt.ItemDataRole.UserRole, tile_id)
-                self.list_widget.addItem(item)
-                tile_id += 1
+        # W palecie pokazujemy tylko pełne kafelki (bez niepełnych końcówek po prawej i na dole)
+        full_part = self.tileset_pixmap.copy(0, 0, self.cols * ts, rows * ts)
+        self.tileset_view.set_tileset(full_part, self.cols, rows)
+        self.selected_tile_id = 0
 
-        # Po wczytaniu nowego tilesetu wybrany jest pierwszy kafelek
-        if self.list_widget.count() > 0:
-            self.list_widget.setCurrentRow(0)
-            self.selected_tile_id = 0
-
-    def filter_tiles(self, text: str):
-        for i in range(self.list_widget.count()):
-            item = self.list_widget.item(i)
-            item.setHidden(text.lower() not in item.text().lower())
-
-    def on_item_clicked(self, item: QListWidgetItem):
-        # Płótno odczytuje selected_tile_id przy malowaniu
-        self.selected_tile_id = item.data(Qt.ItemDataRole.UserRole)
+    def on_selection_finished(self, x1: int, y1: int, x2: int, y2: int):
+        pattern = pattern_from_tileset_rect(self.cols, x1, y1, x2, y2)
+        # Lewy górny kafelek zaznaczenia jest kafelkiem dla ołówka, prostokąta i wypełniania
+        self.selected_tile_id = pattern[0][0]
+        self.pattern_selected.emit(pattern)
 
     def get_tile_pixmap(self, tile_id: int) -> Optional[QPixmap]:
         if 0 <= tile_id < len(self.tiles_list):

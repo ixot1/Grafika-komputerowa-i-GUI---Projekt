@@ -12,7 +12,7 @@ from app.properties_panel import PropertiesPanelWidget
 from app.layers_panel import LayersPanelWidget
 from app.toolbar import EditorToolBar
 from app.status_bar import EditorStatusBar
-from app.tools import ToolManager
+from app.tools import ToolManager, ToolType
 from app.localization import LocalizationManager
 from app.settings import load_settings, save_settings
 from app.themes import apply_theme
@@ -108,6 +108,7 @@ class MapForgeMainWindow(QMainWindow):
         self.toolbar.tool_changed.connect(self.status_bar.update_tool)
         self.palette_widget.tileset_imported.connect(self.on_tileset_imported)
         self.palette_widget.tile_size_changed.connect(self.on_tile_size_changed)
+        self.palette_widget.pattern_selected.connect(self.on_palette_pattern_selected)
         self.layers_widget.layer_changed.connect(self.on_panel_changed)
         self.properties_widget.property_changed.connect(self.on_panel_changed)
 
@@ -324,6 +325,16 @@ class MapForgeMainWindow(QMainWindow):
         self.map_model.tileset_path = path
         self.canvas_view.redraw_scene()
         self.set_modified(True)
+
+    def on_palette_pattern_selected(self, pattern: list):
+        """W palecie zaznaczono kafelki. Kilka kafelków -> malujemy nimi Stemplem.
+        Jeden kafelek -> zwykłe malowanie (ze Stempla przełączamy na Ołówek)."""
+        if len(pattern) > 1 or len(pattern[0]) > 1:
+            self.tool_manager.clipboard_stamp = pattern
+            self.toolbar.select_tool(ToolType.STAMP)
+            self.show_status_message("stamp_pattern_saved")
+        elif self.tool_manager.active_tool == ToolType.STAMP:
+            self.toolbar.select_tool(ToolType.PENCIL)
 
     def on_tile_size_changed(self, size: int):
         self.map_model.tile_size = size
