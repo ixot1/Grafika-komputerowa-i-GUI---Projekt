@@ -8,8 +8,6 @@ SETTINGS_FILE = "mapforge_settings.json"
 DEFAULT_SETTINGS = {
     "theme": "dark",
     "language": "PL",
-    "recent_files": [],
-    "grid_visible": True,
     "minimap_visible": True
 }
 

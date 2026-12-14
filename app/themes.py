@@ -116,10 +116,14 @@ QStatusBar {
 }
 """
 
+# Nazwa motywu (zapisywana w ustawieniach) -> arkusz stylów
+THEMES = {
+    "dark": DARK_THEME,
+    "light": LIGHT_THEME,
+    "contrast": HIGH_CONTRAST_THEME,
+}
+
+
 def apply_theme(app, theme_name: str):
-    if theme_name == "dark":
-        app.setStyleSheet(DARK_THEME)
-    elif theme_name == "light":
-        app.setStyleSheet(LIGHT_THEME)
-    elif theme_name == "contrast":
-        app.setStyleSheet(HIGH_CONTRAST_THEME)
+    # Nieznana nazwa (np. z uszkodzonego pliku ustawień) -> motyw ciemny
+    app.setStyleSheet(THEMES.get(theme_name, DARK_THEME))

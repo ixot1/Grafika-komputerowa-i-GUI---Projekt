@@ -1,4 +1,5 @@
 import json
+import os
 from app.map_model import MapModel, Layer
 
 
@@ -15,7 +16,8 @@ def import_tiled_tmj(file_path: str) -> tuple[MapModel, list[str]]:
     width = data.get("width", 40)
     height = data.get("height", 30)
     tile_size = data.get("tilewidth", 32)
-    map_name = file_path.split("/")[-1].replace(".tmj", "").replace(".json", "")
+    # Nazwa mapy = nazwa pliku bez folderu i rozszerzenia, np. "C:/mapy/las.tmj" -> "las"
+    map_name = os.path.splitext(os.path.basename(file_path))[0]
 
     model = MapModel(name=map_name, width=width, height=height, tile_size=tile_size)
     model.layers.clear()

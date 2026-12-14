@@ -11,13 +11,11 @@ class EditorStatusBar(QStatusBar):
         self.lbl_zoom = QLabel(self.loc.get("status_zoom", zoom=100))
         self.lbl_tool = QLabel(self.loc.get("status_tool", tool="Ołówek"))
         self.lbl_map_size = QLabel(self.loc.get("status_map_size", w=40, h=30, ts=32))
-        self.lbl_saved = QLabel("Saved")
 
         self.addWidget(self.lbl_coords)
         self.addWidget(self.lbl_zoom)
         self.addWidget(self.lbl_tool)
         self.addWidget(self.lbl_map_size)
-        self.addPermanentWidget(self.lbl_saved)
 
     def update_coords(self, gx: int, gy: int):
         self.lbl_coords.setText(self.loc.get("status_coords", gx=gx, gy=gy))

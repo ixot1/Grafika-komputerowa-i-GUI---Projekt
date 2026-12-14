@@ -1,6 +1,6 @@
-from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsRectItem, QGraphicsPixmapItem, QGraphicsItem
-from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QMouseEvent, QWheelEvent, QTransform
-from PySide6.QtCore import Qt, Signal, QRectF
+from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsRectItem, QGraphicsItem
+from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QMouseEvent, QWheelEvent
+from PySide6.QtCore import Qt, Signal
 from app.map_model import MapModel, MapObject
 from app.tools import ToolManager, ToolType
 from app.tile_palette import TilePaletteWidget
@@ -80,17 +80,9 @@ class CanvasView(QGraphicsView):
         for layer_index, layer in enumerate(self.map_model.layers):
             if not layer.visible:
                 continue
-            grid = self.map_model.grid_data.get(layer.id, [])
             for gy in range(self.map_model.height):
                 for gx in range(self.map_model.width):
-                    tile_id = grid[gy][gx]
-                    if tile_id >= 0:
-                        pm = self.palette.get_tile_pixmap(tile_id)
-                        if pm:
-                            pix_item = self.scene.addPixmap(pm)
-                            pix_item.setPos(gx * ts, gy * ts)
-                            pix_item.setZValue(layer_index)
-                            self.tile_items[(layer.id, gx, gy)] = pix_item
+                    self.add_tile_item(layer.id, layer_index, gx, gy)
 
         for obj in self.map_model.objects:
             if not obj.visible:
@@ -125,13 +117,16 @@ class CanvasView(QGraphicsView):
         self.hover_rect_item.setZValue(1000)
         self.scene.blockSignals(False)
 
-    def mouseMoveEvent(self, event: QMouseEvent):
-        super().mouseMoveEvent(event)
+    def grid_pos(self, event: QMouseEvent) -> tuple:
+        """Zamienia pozycję myszy na współrzędne kratki mapy (gx, gy)."""
         scene_pos = self.mapToScene(event.pos())
         ts = self.map_model.tile_size
+        return int(scene_pos.x() // ts), int(scene_pos.y() // ts)
 
-        gx = int(scene_pos.x() // ts)
-        gy = int(scene_pos.y() // ts)
+    def mouseMoveEvent(self, event: QMouseEvent):
+        super().mouseMoveEvent(event)
+        ts = self.map_model.tile_size
+        gx, gy = self.grid_pos(event)
 
         if self.map_model.is_valid_coord(gx, gy):
             self.cursor_moved.emit(gx, gy)
@@ -184,10 +179,7 @@ class CanvasView(QGraphicsView):
             self.preview_rect_item = None
 
     def mousePressEvent(self, event: QMouseEvent):
-        scene_pos = self.mapToScene(event.pos())
-        ts = self.map_model.tile_size
-        gx = int(scene_pos.x() // ts)
-        gy = int(scene_pos.y() // ts)
+        gx, gy = self.grid_pos(event)
 
         if event.button() == Qt.MouseButton.MiddleButton or self.tool_manager.active_tool == ToolType.PAN:
             self.is_panning = True
@@ -218,12 +210,9 @@ class CanvasView(QGraphicsView):
             elif tool == ToolType.STAMP:
                 self._apply_stamp_at(gx, gy)
             elif tool == ToolType.BUCKET:
-                changes = self.map_model.flood_fill(self.map_model.active_layer_id, gx, gy, self.palette.selected_tile_id)
-                if changes:
-                    full_changes = [(c[0], c[1], c[2], self.palette.selected_tile_id) for c in changes]
-                    self.update_tiles(self.map_model.active_layer_id, full_changes)
-                    self.map_modified.emit(full_changes)
+                self.fill_area(gx, gy)
             elif tool == ToolType.ADD_OBJECT:
+                scene_pos = self.mapToScene(event.pos())
                 new_obj = MapObject(name="Obiekt", x=scene_pos.x(), y=scene_pos.y(), layer_id=self.map_model.active_layer_id)
                 # Dodanie do modelu robi okno główne przez komendę undo
                 self.object_added.emit(new_obj)
@@ -245,41 +234,38 @@ class CanvasView(QGraphicsView):
             self.last_stamp_cell = None
             if tool == ToolType.SELECT:
                 self._emit_moved_objects()
-            elif tool in (ToolType.PENCIL, ToolType.ERASER, ToolType.STAMP) and self.current_stroke_changes:
+            elif tool == ToolType.RECTANGLE and self.drag_start_grid:
+                self.fill_rect(self.drag_start_grid, self.grid_pos(event))
+                self.drag_start_grid = None
+                self._remove_preview_rect()
+
+            # Wszystkie narzędzia malujące zbierają zmiany w current_stroke_changes.
+            # Po puszczeniu przycisku wysyłamy je razem, żeby całe pociągnięcie było jednym krokiem cofania.
+            if self.current_stroke_changes:
                 self.map_modified.emit(self.current_stroke_changes)
                 self.current_stroke_changes = []
 
-            elif tool == ToolType.RECTANGLE and self.drag_start_grid:
-                scene_pos = self.mapToScene(event.pos())
-                ts = self.map_model.tile_size
-                gx = int(scene_pos.x() // ts)
-                gy = int(scene_pos.y() // ts)
-                sx, sy = self.drag_start_grid
+    def fill_rect(self, start: tuple, end: tuple):
+        """Maluje wybranym kafelkiem prostokąt od kratki start do kratki end."""
+        x1, x2 = min(start[0], end[0]), max(start[0], end[0])
+        y1, y2 = min(start[1], end[1]), max(start[1], end[1])
+        for gy in range(y1, y2 + 1):
+            for gx in range(x1, x2 + 1):
+                self._apply_tile_at(gx, gy, self.palette.selected_tile_id)
 
-                x1, x2 = min(sx, gx), max(sx, gx)
-                y1, y2 = min(sy, gy), max(sy, gy)
-
-                rect_changes = []
-                for ry in range(y1, y2 + 1):
-                    for rx in range(x1, x2 + 1):
-                        if self.map_model.is_valid_coord(rx, ry):
-                            old_t = self.map_model.get_tile(self.map_model.active_layer_id, rx, ry)
-                            new_t = self.palette.selected_tile_id
-                            rect_changes.append((rx, ry, old_t, new_t))
-                            self.map_model.set_tile(self.map_model.active_layer_id, rx, ry, new_t)
-
-                self._remove_preview_rect()
-                self.drag_start_grid = None
-                if rect_changes:
-                    self.update_tiles(self.map_model.active_layer_id, rect_changes)
-                    self.map_modified.emit(rect_changes)
+    def fill_area(self, gx: int, gy: int):
+        """Narzędzie Wypełnianie: zamienia spójny obszar takich samych kafelków na wybrany kafelek."""
+        layer_id = self.map_model.active_layer_id
+        new_tile = self.palette.selected_tile_id
+        # flood_fill sam zmienia model i zwraca listę zmienionych kratek (x, y, stary kafelek)
+        for cell_x, cell_y, old_tile in self.map_model.flood_fill(layer_id, gx, gy, new_tile):
+            self.current_stroke_changes.append((cell_x, cell_y, old_tile, new_tile))
+            self.update_tile(layer_id, cell_x, cell_y)
 
     def _finish_stamp_selection(self, event: QMouseEvent):
         """Zapisuje zaznaczony prostokąt kafelków aktywnej warstwy jako wzór stempla."""
-        scene_pos = self.mapToScene(event.pos())
-        ts = self.map_model.tile_size
         sx, sy = self.stamp_select_start
-        ex, ey = int(scene_pos.x() // ts), int(scene_pos.y() // ts)
+        ex, ey = self.grid_pos(event)
         # Ograniczamy prostokąt do granic mapy
         x1 = max(0, min(sx, ex))
         y1 = max(0, min(sy, ey))
@@ -345,6 +331,18 @@ class CanvasView(QGraphicsView):
             self.current_stroke_changes.append((gx, gy, old_tile, tile_id))
             self.update_tile(self.map_model.active_layer_id, gx, gy)
 
+    def add_tile_item(self, layer_id: str, layer_index: int, gx: int, gy: int):
+        """Dodaje do sceny obrazek kafelka z kratki (gx, gy). Puste kratki (-1) pomija."""
+        pm = self.palette.get_tile_pixmap(self.map_model.get_tile(layer_id, gx, gy))
+        if pm is None:
+            return
+        ts = self.map_model.tile_size
+        pix_item = self.scene.addPixmap(pm)
+        pix_item.setPos(gx * ts, gy * ts)
+        # Numer warstwy jako zValue: wyższa warstwa rysuje się nad niższą
+        pix_item.setZValue(layer_index)
+        self.tile_items[(layer_id, gx, gy)] = pix_item
+
     def update_tile(self, layer_id: str, gx: int, gy: int):
         """Odświeża na scenie jeden kafelek zamiast przebudowywać całą scenę (dużo szybsze)."""
         old_item = self.tile_items.pop((layer_id, gx, gy), None)
@@ -352,21 +350,8 @@ class CanvasView(QGraphicsView):
             self.scene.removeItem(old_item)
 
         layer = self.map_model.get_layer_by_id(layer_id)
-        if layer is None or not layer.visible:
-            return
-        pm = self.palette.get_tile_pixmap(self.map_model.get_tile(layer_id, gx, gy))
-        if pm is None:
-            return
-
-        ts = self.map_model.tile_size
-        pix_item = self.scene.addPixmap(pm)
-        pix_item.setPos(gx * ts, gy * ts)
-        pix_item.setZValue(self.map_model.layers.index(layer))
-        self.tile_items[(layer_id, gx, gy)] = pix_item
-
-    def update_tiles(self, layer_id: str, changes: list):
-        for change in changes:
-            self.update_tile(layer_id, change[0], change[1])
+        if layer is not None and layer.visible:
+            self.add_tile_item(layer_id, self.map_model.layers.index(layer), gx, gy)
 
     def keyPressEvent(self, event):
         # Klawisze działają tylko, gdy są zaznaczone obiekty; inaczej strzałki przewijają widok jak zwykle
@@ -390,9 +375,16 @@ class CanvasView(QGraphicsView):
             super().keyPressEvent(event)
 
     def wheelEvent(self, event: QWheelEvent):
-        angle = event.angleDelta().y()
-        factor = 1.15 if angle > 0 else 0.85
-        self.zoom_by(factor)
+        if event.angleDelta().y() > 0:
+            self.zoom_in()
+        else:
+            self.zoom_out()
+
+    def zoom_in(self):
+        self.zoom_by(1.15)
+
+    def zoom_out(self):
+        self.zoom_by(0.85)
 
     def zoom_by(self, factor: float):
         self.zoom_level *= factor

@@ -55,10 +55,11 @@ class CommandModifyObjectProps(QUndoCommand):
 
     def _apply_props(self, props: dict):
         obj = self.map_model.get_object_by_id(self.obj_id)
-        if obj:
-            for k, v in props.items():
-                if hasattr(obj, k):
-                    setattr(obj, k, v)
+        if obj is None:
+            return
+        # props to np. {"x": 10, "y": 20}; setattr(obj, "x", 10) działa tak samo jak obj.x = 10
+        for name, value in props.items():
+            setattr(obj, name, value)
 
     def redo(self):
         self._apply_props(self.new_props)

@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QFormLayout, QLineEdit, QDoubleSpinBox, QCheckBox, QComboBox, QPushButton, QColorDialog
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QFormLayout, QLineEdit, QDoubleSpinBox, QCheckBox, QComboBox
 from PySide6.QtCore import Signal
 from app.map_model import MapModel, MapObject
 from app.localization import LocalizationManager

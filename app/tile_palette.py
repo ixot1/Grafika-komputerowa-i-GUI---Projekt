@@ -1,8 +1,7 @@
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QComboBox, QPushButton, QFileDialog, QLabel, QHBoxLayout, QLineEdit
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QComboBox, QPushButton, QFileDialog, QHBoxLayout, QLineEdit
 from PySide6.QtGui import QPixmap, QIcon, QPainter, QColor, QImage
 from PySide6.QtCore import Qt, QSize, Signal
 from typing import Optional
-import os
 
 
 def generate_fallback_tileset(tile_size: int = 32) -> QPixmap:
@@ -126,14 +125,16 @@ class TilePaletteWidget(QWidget):
 
         w = self.tileset_pixmap.width()
         h = self.tileset_pixmap.height()
-        cols = w // self.tile_size
-        rows = h // self.tile_size
+        ts = self.tile_size
+        cols = w // ts
+        rows = h // ts
 
+        # Kafelki numerujemy wierszami: od lewej do prawej, potem kolejny wiersz
         tile_id = 0
         for r in range(rows):
             for c in range(cols):
-                rect = (c * self.tile_size, r * self.tile_size, self.tile_size, self.tile_size)
-                tile_pm = self.tileset_pixmap.copy(*rect)
+                # Wycinamy z obrazka kwadrat ts x ts zaczynający się w punkcie (c*ts, r*ts)
+                tile_pm = self.tileset_pixmap.copy(c * ts, r * ts, ts, ts)
                 self.tiles_list.append(tile_pm)
 
                 item = QListWidgetItem(f"ID: {tile_id}")

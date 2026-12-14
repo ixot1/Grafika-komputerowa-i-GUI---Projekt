@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import QToolBar, QButtonGroup, QToolButton
-from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtCore import Signal
 from app.tools import ToolManager, ToolType
 from app.localization import LocalizationManager
@@ -13,8 +13,12 @@ class EditorToolBar(QToolBar):
         super().__init__(parent)
         self.tool_manager = tool_manager
         self.loc = loc
+        # Grupa sprawia, że wciśnięty może być tylko jeden przycisk naraz
         self.button_group = QButtonGroup(self)
         self.button_group.setExclusive(True)
+        self.button_group.buttonClicked.connect(self.on_tool_selected)
+        # Przycisk -> (narzędzie, klucz tłumaczenia jego nazwy)
+        self.button_tools = {}
 
         self.init_tools()
 
@@ -48,10 +52,11 @@ class EditorToolBar(QToolBar):
             if tool_type == self.tool_manager.active_tool:
                 btn.setChecked(True)
 
-            btn.clicked.connect(lambda checked, t=tool_type, k=loc_key: self.on_tool_selected(t, k))
+            self.button_tools[btn] = (tool_type, loc_key)
             self.button_group.addButton(btn)
             self.addWidget(btn)
 
-    def on_tool_selected(self, tool_type: ToolType, loc_key: str):
+    def on_tool_selected(self, btn: QToolButton):
+        tool_type, loc_key = self.button_tools[btn]
         self.tool_manager.set_tool(tool_type)
         self.tool_changed.emit(self.loc.get(loc_key))

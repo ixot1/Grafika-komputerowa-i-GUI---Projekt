@@ -12,7 +12,7 @@ from app.properties_panel import PropertiesPanelWidget
 from app.layers_panel import LayersPanelWidget
 from app.toolbar import EditorToolBar
 from app.status_bar import EditorStatusBar
-from app.tools import ToolManager, ToolType
+from app.tools import ToolManager
 from app.localization import LocalizationManager
 from app.settings import load_settings, save_settings
 from app.themes import apply_theme
@@ -91,58 +91,37 @@ class MapForgeMainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock_minimap)
         self.dock_minimap.setVisible(self.settings.get("minimap_visible", True))
 
-        self.layers_widget.layer_changed.connect(self.canvas_view.redraw_scene)
-        self.layers_widget.layer_changed.connect(lambda: self.set_modified(True))
-        self.properties_widget.property_changed.connect(self.canvas_view.redraw_scene)
-        self.properties_widget.property_changed.connect(lambda: self.set_modified(True))
+        self.layers_widget.layer_changed.connect(self.on_panel_changed)
+        self.properties_widget.property_changed.connect(self.on_panel_changed)
         # Po cofnięciu/ponowieniu model się zmienia, więc trzeba przerysować mapę
         self.skip_redraw_on_push = False
         self.undo_stack.indexChanged.connect(self.on_undo_index_changed)
 
         self.create_menus()
 
+    def add_menu_action(self, menu, loc_key: str, slot, shortcut: str = ""):
+        """Tworzy pozycję menu z tekstem z tłumaczeń, podpina ją pod funkcję slot i dodaje skrót."""
+        act = QAction(self.loc.get(loc_key), self)
+        if shortcut:
+            act.setShortcut(QKeySequence(shortcut))
+        act.triggered.connect(slot)
+        menu.addAction(act)
+        return act
+
     def create_menus(self):
         mb = self.menuBar()
 
         menu_file = mb.addMenu(self.loc.get("file"))
-        
-        act_new = QAction(self.loc.get("new_project"), self)
-        act_new.setShortcut(QKeySequence("Ctrl+N"))
-        act_new.triggered.connect(self.on_new_project)
-        menu_file.addAction(act_new)
-
-        act_open = QAction(self.loc.get("open_project"), self)
-        act_open.setShortcut(QKeySequence("Ctrl+O"))
-        act_open.triggered.connect(self.on_open_project)
-        menu_file.addAction(act_open)
-
-        act_save = QAction(self.loc.get("save"), self)
-        act_save.setShortcut(QKeySequence("Ctrl+S"))
-        act_save.triggered.connect(self.on_save_project)
-        menu_file.addAction(act_save)
-
-        act_save_as = QAction(self.loc.get("save_as"), self)
-        act_save_as.setShortcut(QKeySequence("Ctrl+Shift+S"))
-        act_save_as.triggered.connect(self.on_save_project_as)
-        menu_file.addAction(act_save_as)
-
+        self.add_menu_action(menu_file, "new_project", self.on_new_project, "Ctrl+N")
+        self.add_menu_action(menu_file, "open_project", self.on_open_project, "Ctrl+O")
+        self.add_menu_action(menu_file, "save", self.on_save_project, "Ctrl+S")
+        self.add_menu_action(menu_file, "save_as", self.on_save_project_as, "Ctrl+Shift+S")
         menu_file.addSeparator()
-        act_tileset = QAction(self.loc.get("import_tileset"), self)
-        act_tileset.triggered.connect(self.palette_widget.on_import_clicked)
-        menu_file.addAction(act_tileset)
-
-        act_tiled = QAction(self.loc.get("import_tiled"), self)
-        act_tiled.triggered.connect(self.on_import_tiled)
-        menu_file.addAction(act_tiled)
-
-        act_export = QAction(self.loc.get("export_png"), self)
-        act_export.triggered.connect(self.on_export_png)
-        menu_file.addAction(act_export)
-
+        self.add_menu_action(menu_file, "import_tileset", self.palette_widget.on_import_clicked)
+        self.add_menu_action(menu_file, "import_tiled", self.on_import_tiled)
+        self.add_menu_action(menu_file, "export_png", self.on_export_png)
         menu_file.addSeparator()
-        act_exit = QAction(self.loc.get("exit"), self)
-        act_exit.triggered.connect(self.close)
-        menu_file.addAction(act_exit)
+        self.add_menu_action(menu_file, "exit", self.close)
 
         menu_edit = mb.addMenu(self.loc.get("edit"))
         act_undo = self.undo_stack.createUndoAction(self, self.loc.get("undo"))
@@ -154,49 +133,23 @@ class MapForgeMainWindow(QMainWindow):
         menu_edit.addAction(act_redo)
 
         menu_edit.addSeparator()
-        act_copy = QAction(self.loc.get("copy"), self)
-        act_copy.setShortcut(QKeySequence("Ctrl+C"))
-        act_copy.triggered.connect(self.on_copy)
-        menu_edit.addAction(act_copy)
-
-        act_paste = QAction(self.loc.get("paste"), self)
-        act_paste.setShortcut(QKeySequence("Ctrl+V"))
-        act_paste.triggered.connect(self.on_paste)
-        menu_edit.addAction(act_paste)
-
-        act_delete = QAction(self.loc.get("delete"), self)
-        act_delete.setShortcut(QKeySequence("Del"))
-        act_delete.triggered.connect(self.on_delete_selected)
-        menu_edit.addAction(act_delete)
-
-        act_select_all = QAction(self.loc.get("select_all"), self)
-        act_select_all.setShortcut(QKeySequence("Ctrl+A"))
-        act_select_all.triggered.connect(self.on_select_all)
-        menu_edit.addAction(act_select_all)
+        self.add_menu_action(menu_edit, "copy", self.on_copy, "Ctrl+C")
+        self.add_menu_action(menu_edit, "paste", self.on_paste, "Ctrl+V")
+        self.add_menu_action(menu_edit, "delete", self.on_delete_selected, "Del")
+        self.add_menu_action(menu_edit, "select_all", self.on_select_all, "Ctrl+A")
 
         menu_view = mb.addMenu(self.loc.get("view"))
-        act_zoom_in = QAction(self.loc.get("zoom_in"), self)
+        act_zoom_in = self.add_menu_action(menu_view, "zoom_in", self.canvas_view.zoom_in)
         # Ctrl+= działa na klawiaturze bez wciskania Shift (ten sam klawisz co "+")
         act_zoom_in.setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
-        act_zoom_in.triggered.connect(lambda: self.canvas_view.zoom_by(1.15))
-        menu_view.addAction(act_zoom_in)
-
-        act_zoom_out = QAction(self.loc.get("zoom_out"), self)
-        act_zoom_out.setShortcut(QKeySequence("Ctrl+-"))
-        act_zoom_out.triggered.connect(lambda: self.canvas_view.zoom_by(0.85))
-        menu_view.addAction(act_zoom_out)
-
-        act_fit = QAction(self.loc.get("fit_window"), self)
-        act_fit.setShortcut(QKeySequence("Ctrl+0"))
-        act_fit.triggered.connect(self.canvas_view.fit_map)
-        menu_view.addAction(act_fit)
+        self.add_menu_action(menu_view, "zoom_out", self.canvas_view.zoom_out, "Ctrl+-")
+        self.add_menu_action(menu_view, "fit_window", self.canvas_view.fit_map, "Ctrl+0")
 
         menu_view.addSeparator()
-        act_grid = QAction(self.loc.get("toggle_grid"), self)
+        # Pozycje z "ptaszkiem": po kliknięciu funkcja dostaje True (zaznaczone) albo False
+        act_grid = self.add_menu_action(menu_view, "toggle_grid", self.on_toggle_grid)
         act_grid.setCheckable(True)
         act_grid.setChecked(True)
-        act_grid.triggered.connect(self.on_toggle_grid)
-        menu_view.addAction(act_grid)
 
         # Gotowa akcja z panelu: zaznaczona, gdy panel jest widoczny; klik pokazuje/ukrywa minimapę
         act_minimap = self.dock_minimap.toggleViewAction()
@@ -204,43 +157,48 @@ class MapForgeMainWindow(QMainWindow):
         act_minimap.toggled.connect(self.on_minimap_toggled)
         menu_view.addAction(act_minimap)
 
-        act_snap = QAction(self.loc.get("snap_to_grid"), self)
+        act_snap = self.add_menu_action(menu_view, "snap_to_grid", self.on_toggle_snap)
         act_snap.setCheckable(True)
-        act_snap.toggled.connect(lambda checked: setattr(self.canvas_view, "snap_to_grid", checked))
-        menu_view.addAction(act_snap)
 
         menu_settings = mb.addMenu(self.loc.get("settings"))
         menu_theme = menu_settings.addMenu(self.loc.get("theme"))
-        # QActionGroup sprawia, że zaznaczona może być tylko jedna opcja naraz
+        # QActionGroup sprawia, że zaznaczona może być tylko jedna opcja naraz.
+        # Każda akcja trzyma w setData nazwę swojego motywu, a grupa po kliknięciu
+        # wywołuje on_theme_selected z klikniętą akcją.
         theme_group = QActionGroup(self)
+        theme_group.triggered.connect(self.on_theme_selected)
         for theme_name, loc_key in [("dark", "theme_dark"), ("light", "theme_light"), ("contrast", "theme_contrast")]:
             act = QAction(self.loc.get(loc_key), self)
             act.setCheckable(True)
             act.setChecked(self.settings.get("theme") == theme_name)
-            act.triggered.connect(lambda checked, t=theme_name: self.on_theme_selected(t))
+            act.setData(theme_name)
             theme_group.addAction(act)
             menu_theme.addAction(act)
 
         menu_language = menu_settings.addMenu(self.loc.get("language"))
         language_group = QActionGroup(self)
+        language_group.triggered.connect(self.on_language_selected)
         for lang, loc_key in [("PL", "lang_pl"), ("EN", "lang_en")]:
             act = QAction(self.loc.get(loc_key), self)
             act.setCheckable(True)
             act.setChecked(self.loc.lang == lang)
-            act.triggered.connect(lambda checked, l=lang: self.on_language_selected(l))
+            act.setData(lang)
             language_group.addAction(act)
             menu_language.addAction(act)
 
         menu_help = mb.addMenu(self.loc.get("help"))
-        act_about = QAction(self.loc.get("about"), self)
-        act_about.triggered.connect(self.on_about)
-        menu_help.addAction(act_about)
+        self.add_menu_action(menu_help, "about", self.on_about)
 
     def on_cursor_moved(self, gx: int, gy: int):
         self.status_bar.update_coords(gx, gy)
 
     def on_zoom_changed(self, zoom: int):
         self.status_bar.update_zoom(zoom)
+
+    def on_panel_changed(self):
+        """Coś zmieniono w panelu warstw lub właściwości: przerysowujemy mapę i oznaczamy zmiany."""
+        self.canvas_view.redraw_scene()
+        self.set_modified(True)
 
     def on_map_modified(self, changes: list):
         cmd = CommandPaintTiles(self.map_model, self.map_model.active_layer_id, changes)
@@ -365,12 +323,14 @@ class MapForgeMainWindow(QMainWindow):
         if self.properties_widget.current_object is map_obj:
             self.properties_widget.show_object_properties(map_obj)
 
-    def on_theme_selected(self, theme_name: str):
+    def on_theme_selected(self, action: QAction):
+        theme_name = action.data()
         apply_theme(QApplication.instance(), theme_name)
         self.settings["theme"] = theme_name
         save_settings(self.settings)
 
-    def on_language_selected(self, lang: str):
+    def on_language_selected(self, action: QAction):
+        lang = action.data()
         if lang == self.loc.lang:
             return
         self.settings["language"] = lang
@@ -395,6 +355,9 @@ class MapForgeMainWindow(QMainWindow):
     def on_toggle_grid(self, checked: bool):
         self.canvas_view.grid_visible = checked
         self.canvas_view.redraw_scene()
+
+    def on_toggle_snap(self, checked: bool):
+        self.canvas_view.snap_to_grid = checked
 
     def on_new_project(self):
         if not self.maybe_save():
@@ -422,6 +385,7 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.redraw_scene()
         self.layers_widget.refresh_layers()
         self.properties_widget.show_map_properties()
+        self.status_bar.update_map_size(map_model.width, map_model.height, map_model.tile_size)
         # Wyczyszczenie stosu undo ustawiło flagę zmian, a świeży projekt jest niezmieniony
         self.set_modified(False)
 
@@ -449,6 +413,7 @@ class MapForgeMainWindow(QMainWindow):
     def on_tile_size_changed(self, size: int):
         self.map_model.tile_size = size
         self.canvas_view.redraw_scene()
+        self.status_bar.update_map_size(self.map_model.width, self.map_model.height, size)
         self.set_modified(True)
 
     def on_save_project(self) -> bool:

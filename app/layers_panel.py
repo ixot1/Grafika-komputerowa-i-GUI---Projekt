@@ -35,7 +35,7 @@ class LayersPanelWidget(QWidget):
         self.list_widget.itemClicked.connect(self.on_item_clicked)
         # Checkbox przy warstwie zmienia jej widoczność
         self.list_widget.itemChanged.connect(self.on_item_changed)
-        self.list_widget.itemDoubleClicked.connect(lambda item: self.on_rename_layer())
+        self.list_widget.itemDoubleClicked.connect(self.on_item_double_clicked)
         layout.addWidget(self.list_widget)
 
         # Przyciski działające na aktywnej (zaznaczonej) warstwie
@@ -45,10 +45,10 @@ class LayersPanelWidget(QWidget):
         self.btn_lock.clicked.connect(self.on_toggle_lock)
         self.btn_up = QPushButton("▲")
         self.btn_up.setToolTip(self.loc.get("layer_up"))
-        self.btn_up.clicked.connect(lambda: self.on_move_layer(1))
+        self.btn_up.clicked.connect(self.on_move_layer_up)
         self.btn_down = QPushButton("▼")
         self.btn_down.setToolTip(self.loc.get("layer_down"))
-        self.btn_down.clicked.connect(lambda: self.on_move_layer(-1))
+        self.btn_down.clicked.connect(self.on_move_layer_down)
         self.btn_rename = QPushButton("✏")
         self.btn_rename.setToolTip(self.loc.get("rename_layer"))
         self.btn_rename.clicked.connect(self.on_rename_layer)
@@ -95,10 +95,20 @@ class LayersPanelWidget(QWidget):
             self.refresh_layers()
             self.layer_changed.emit()
 
-    def on_move_layer(self, offset: int):
+    def on_move_layer_up(self):
+        self.move_active_layer(1)
+
+    def on_move_layer_down(self):
+        self.move_active_layer(-1)
+
+    def move_active_layer(self, offset: int):
         if self.map_model.move_layer(self.map_model.active_layer_id, offset):
             self.refresh_layers()
             self.layer_changed.emit()
+
+    def on_item_double_clicked(self, item: QListWidgetItem):
+        # Pojedyncze kliknięcie już ustawiło tę warstwę jako aktywną, więc zmieniamy nazwę aktywnej
+        self.on_rename_layer()
 
     def on_rename_layer(self):
         layer = self.active_layer()
