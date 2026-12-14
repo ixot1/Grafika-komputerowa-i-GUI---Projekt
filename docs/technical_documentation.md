@@ -115,11 +115,11 @@ Pomiar na mapie 200×200: 10 kafelków jednym pociągnięciem trwało ok. 76 s p
 | Narzędzie | Wciśnięcie | Ruch | Puszczenie |
 |---|---|---|---|
 | Ołówek / Gumka | maluje kafelek | maluje kolejne kafelki | wysyła `map_modified` |
-| Prostokąt | zapamiętuje róg | podgląd prostokąta | wypełnia prostokąt |
-| Wypełnianie | `flood_fill` | — | — |
+| Prostokąt | zapamiętuje róg | podgląd prostokąta | wypełnia prostokąt (`fill_rect`) i wysyła `map_modified` |
+| Wypełnianie | `fill_area` (`flood_fill` w modelu) | — | wysyła `map_modified` |
 | Stempel | lewy: maluje wzór; prawy: zaczyna zaznaczać wzór | maluje / podgląd | zapisuje wzór (`copy_region`) |
 | Zaznaczanie | zaznaczanie i przeciąganie obiektów robi Qt | — | `object_moved` dla przesuniętych obiektów |
-| Dodawanie obiektu | `object_added` | — | — |
+| Dodawanie obiektu | `add_object_requested(x, y)`, obiekt tworzy okno główne | — | — |
 | Przesuwanie widoku | przewija widok (także środkowy przycisk myszy) | | |
 
 Obiekty można zaznaczać i przeciągać tylko narzędziem Zaznaczanie. Przy włączonym „Przyciągaj obiekty do siatki” pozycja po puszczeniu jest zaokrąglana do najbliższego rogu kratki.

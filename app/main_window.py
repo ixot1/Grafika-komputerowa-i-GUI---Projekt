@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QMainWindow, QDockWidget, QFileDialog, QMessageBo
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QUndoStack
 from PySide6.QtCore import Qt
 
-from app.map_model import MapModel
+from app.map_model import MapModel, MapObject
 from app.canvas import CanvasView
 from app.minimap import MinimapView
 from app.tile_palette import TilePaletteWidget
@@ -46,7 +46,7 @@ class MapForgeMainWindow(QMainWindow):
     def init_ui(self):
         self.resize(1280, 800)
 
-        self.palette_widget = TilePaletteWidget(self)
+        self.palette_widget = TilePaletteWidget(self.loc, self)
 
         self.canvas_view = CanvasView(self.map_model, self.tool_manager, self.palette_widget, self)
         self.setCentralWidget(self.canvas_view)
@@ -56,7 +56,7 @@ class MapForgeMainWindow(QMainWindow):
         self.canvas_view.map_modified.connect(self.on_map_modified)
         self.canvas_view.object_selected.connect(self.on_object_selected)
         self.canvas_view.object_moved.connect(self.on_object_moved)
-        self.canvas_view.object_added.connect(self.on_object_added)
+        self.canvas_view.add_object_requested.connect(self.on_add_object_requested)
         self.canvas_view.selection_transform_requested.connect(self.on_transform_selected)
         # Skopiowane obiekty (Kopiuj/Wklej)
         self.object_clipboard = []
@@ -216,7 +216,9 @@ class MapForgeMainWindow(QMainWindow):
         if current is not None and current not in self.map_model.objects:
             self.properties_widget.show_map_properties()
 
-    def on_object_added(self, map_obj):
+    def on_add_object_requested(self, x: float, y: float):
+        """Narzędzie Dodawanie obiektu kliknęło w punkt (x, y) - tworzymy tam nowy obiekt."""
+        map_obj = MapObject(name=self.loc.get("object"), x=x, y=y, layer_id=self.map_model.active_layer_id)
         self.undo_stack.push(CommandAddObject(self.map_model, map_obj))
         self.canvas_view.select_objects([map_obj.id])
 
@@ -362,10 +364,13 @@ class MapForgeMainWindow(QMainWindow):
     def on_new_project(self):
         if not self.maybe_save():
             return
-        w, ok1 = QInputDialog.getInt(self, "Szerokość", "Szerokość siatki:", 40, 5, 500)
-        if not ok1: return
-        h, ok2 = QInputDialog.getInt(self, "Wysokość", "Wysokość siatki:", 30, 5, 500)
-        if not ok2: return
+        # getInt(okno, tytuł, opis, wartość domyślna, minimum, maksimum); ok = False po kliknięciu Anuluj
+        w, ok = QInputDialog.getInt(self, self.loc.get("new_project"), self.loc.get("map_width"), 40, 5, 500)
+        if not ok:
+            return
+        h, ok = QInputDialog.getInt(self, self.loc.get("new_project"), self.loc.get("map_height"), 30, 5, 500)
+        if not ok:
+            return
 
         # Nowy projekt zachowuje aktualny tileset i rozmiar kafelka z palety
         new_model = MapModel(width=w, height=h, tile_size=self.palette_widget.tile_size)
@@ -440,23 +445,26 @@ class MapForgeMainWindow(QMainWindow):
     def on_open_project(self):
         if not self.maybe_save():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Otwórz projekt", "", "JSON MapForge (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, self.loc.get("open_project"), "", "JSON MapForge (*.json)")
         if path:
             try:
                 self.set_map_model(load_project_from_json(path), path)
             except Exception as e:
-                QMessageBox.critical(self, "Błąd", f"Nie udało się wczytać pliku: {e}")
+                QMessageBox.critical(self, self.loc.get("error"), self.loc.get("load_failed", error=e))
 
     def on_export_png(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Eksportuj do PNG", "", "Obraz PNG (*.png)")
-        if path:
-            export_map_to_png(self.map_model, self.palette_widget, path)
-            QMessageBox.information(self, "Eksport", "Mapa wyeksportowana pomyślnie!")
+        path, _ = QFileDialog.getSaveFileName(self, self.loc.get("export_png"), "", "PNG (*.png)")
+        if not path:
+            return
+        if export_map_to_png(self.map_model, self.palette_widget, path):
+            QMessageBox.information(self, self.loc.get("export_png"), self.loc.get("export_done"))
+        else:
+            QMessageBox.critical(self, self.loc.get("error"), self.loc.get("export_failed", path=path))
 
     def on_import_tiled(self):
         if not self.maybe_save():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Importuj Tiled TMJ", "", "Tiled Map (*.tmj *.json)")
+        path, _ = QFileDialog.getOpenFileName(self, self.loc.get("import_tiled"), "", "Tiled (*.tmj *.json)")
         if path:
             try:
                 model, warnings = import_tiled_tmj(path)

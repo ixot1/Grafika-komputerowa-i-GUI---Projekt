@@ -2,6 +2,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QListWidget, QListWidgetItem
 from PySide6.QtGui import QPixmap, QIcon, QPainter, QColor, QImage
 from PySide6.QtCore import Qt, QSize, Signal
 from typing import Optional
+from app.localization import LocalizationManager
 
 
 def generate_fallback_tileset(tile_size: int = 32) -> QPixmap:
@@ -34,8 +35,9 @@ class TilePaletteWidget(QWidget):
     tileset_imported = Signal(str)
     tile_size_changed = Signal(int)
 
-    def __init__(self, parent=None):
+    def __init__(self, loc: LocalizationManager, parent=None):
         super().__init__(parent)
+        self.loc = loc
         self.tile_size = 32
         # Pusta ścieżka oznacza domyślny (wygenerowany) tileset
         self.tileset_path: str = ""
@@ -51,7 +53,7 @@ class TilePaletteWidget(QWidget):
         layout.setContentsMargins(4, 4, 4, 4)
 
         top_h = QHBoxLayout()
-        self.btn_import = QPushButton("Import PNG")
+        self.btn_import = QPushButton(self.loc.get("import_png"))
         self.btn_import.clicked.connect(self.on_import_clicked)
         top_h.addWidget(self.btn_import)
 
@@ -63,7 +65,7 @@ class TilePaletteWidget(QWidget):
         layout.addLayout(top_h)
 
         self.search_box = QLineEdit()
-        self.search_box.setPlaceholderText("Szukaj / Filtr ID...")
+        self.search_box.setPlaceholderText(self.loc.get("search_tiles"))
         self.search_box.textChanged.connect(self.filter_tiles)
         layout.addWidget(self.search_box)
 
@@ -97,7 +99,7 @@ class TilePaletteWidget(QWidget):
         self.reload_tileset()
 
     def on_import_clicked(self):
-        file_path, _ = QFileDialog.getOpenFileName(self, "Import Tileset PNG", "", "Obrazy (*.png *.jpg *.jpeg)")
+        file_path, _ = QFileDialog.getOpenFileName(self, self.loc.get("import_tileset"), "", "PNG / JPG (*.png *.jpg *.jpeg)")
         if file_path and self.load_tileset(file_path):
             self.tileset_imported.emit(file_path)
 

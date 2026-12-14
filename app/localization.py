@@ -93,7 +93,14 @@ TRANSLATIONS = {
         "tiled_warn_orientation": "mapa nie jest ortogonalna (np. izometryczna) - zostanie wyświetlona jako ortogonalna",
         "tiled_warn_object_layers": "warstwy obiektów",
         "tiled_warn_other_layers": "warstwy obrazów i grupy warstw",
-        "tiled_warn_encoded": "warstwy z zakodowanymi lub skompresowanymi danymi (base64, zlib, mapy nieskończone)"
+        "tiled_warn_encoded": "warstwy z zakodowanymi lub skompresowanymi danymi (base64, zlib, mapy nieskończone)",
+        "map_width": "Szerokość mapy (w kafelkach):",
+        "map_height": "Wysokość mapy (w kafelkach):",
+        "load_failed": "Nie udało się wczytać pliku:\n{error}",
+        "export_done": "Mapa została wyeksportowana.",
+        "export_failed": "Nie udało się zapisać obrazka:\n{path}",
+        "import_png": "Importuj PNG",
+        "search_tiles": "Szukaj / filtr ID..."
     },
     "EN": {
         "app_title": "MapForge 2D — Map Editor",
@@ -189,7 +196,14 @@ TRANSLATIONS = {
         "tiled_warn_orientation": "the map is not orthogonal (e.g. isometric) - it will be shown as orthogonal",
         "tiled_warn_object_layers": "object layers",
         "tiled_warn_other_layers": "image layers and layer groups",
-        "tiled_warn_encoded": "layers with encoded or compressed data (base64, zlib, infinite maps)"
+        "tiled_warn_encoded": "layers with encoded or compressed data (base64, zlib, infinite maps)",
+        "map_width": "Map width (in tiles):",
+        "map_height": "Map height (in tiles):",
+        "load_failed": "Could not load the file:\n{error}",
+        "export_done": "The map has been exported.",
+        "export_failed": "Could not save the image:\n{path}",
+        "import_png": "Import PNG",
+        "search_tiles": "Search / filter ID..."
     }
 }
 

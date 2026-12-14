@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsRectItem, QGraphicsItem
 from PySide6.QtGui import QPainter, QPen, QColor, QBrush, QMouseEvent, QWheelEvent
 from PySide6.QtCore import Qt, Signal
-from app.map_model import MapModel, MapObject
+from app.map_model import MapModel
 from app.tools import ToolManager, ToolType
 from app.tile_palette import TilePaletteWidget
 
@@ -15,7 +15,8 @@ class CanvasView(QGraphicsView):
     zoom_changed = Signal(int)
     object_selected = Signal(object)
     object_moved = Signal(str, float, float)
-    object_added = Signal(object)
+    # Kliknięcie narzędziem Dodawanie obiektu w punkt (x, y); obiekt tworzy okno główne
+    add_object_requested = Signal(float, float)
     # Przesunięcie (dx, dy) i obrót zaznaczonych obiektów z klawiatury
     selection_transform_requested = Signal(float, float, float)
     map_modified = Signal(list)
@@ -213,9 +214,7 @@ class CanvasView(QGraphicsView):
                 self.fill_area(gx, gy)
             elif tool == ToolType.ADD_OBJECT:
                 scene_pos = self.mapToScene(event.pos())
-                new_obj = MapObject(name="Obiekt", x=scene_pos.x(), y=scene_pos.y(), layer_id=self.map_model.active_layer_id)
-                # Dodanie do modelu robi okno główne przez komendę undo
-                self.object_added.emit(new_obj)
+                self.add_object_requested.emit(scene_pos.x(), scene_pos.y())
 
         # Zaznaczanie i przeciąganie obiektów (obsługiwane przez Qt) tylko narzędziem Zaznaczanie
         if self.tool_manager.active_tool == ToolType.SELECT:

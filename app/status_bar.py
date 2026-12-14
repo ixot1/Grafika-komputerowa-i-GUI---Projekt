@@ -9,7 +9,7 @@ class EditorStatusBar(QStatusBar):
 
         self.lbl_coords = QLabel(self.loc.get("status_coords", gx=0, gy=0))
         self.lbl_zoom = QLabel(self.loc.get("status_zoom", zoom=100))
-        self.lbl_tool = QLabel(self.loc.get("status_tool", tool="Ołówek"))
+        self.lbl_tool = QLabel(self.loc.get("status_tool", tool=self.loc.get("tool_pencil")))
         self.lbl_map_size = QLabel(self.loc.get("status_map_size", w=40, h=30, ts=32))
 
         self.addWidget(self.lbl_coords)
