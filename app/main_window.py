@@ -115,8 +115,11 @@ class MapForgeMainWindow(QMainWindow):
         self.undo_stack.indexChanged.connect(self.on_undo_index_changed)
 
     def show_status_message(self, loc_key: str):
-        """Pokazuje na pasku stanu przetłumaczony komunikat przez 4 sekundy."""
-        self.status_bar.showMessage(self.loc.get(loc_key), 4000)
+        """Pokazuje na pasku stanu przetłumaczony komunikat przez 6 sekund.
+        W tekście można użyć {layer} - wstawi się nazwa aktywnej warstwy."""
+        layer = self.map_model.get_layer_by_id(self.map_model.active_layer_id)
+        layer_name = layer.name if layer else ""
+        self.status_bar.showMessage(self.loc.get(loc_key, layer=layer_name), 6000)
 
     def add_menu_action(self, menu, loc_key: str, slot, shortcut: str = "") -> QAction:
         """Tworzy pozycję menu z tekstem z tłumaczeń, podpina ją pod funkcję slot i dodaje skrót."""

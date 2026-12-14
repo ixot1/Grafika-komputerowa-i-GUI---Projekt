@@ -102,7 +102,7 @@ TRANSLATIONS = {
         "import_png": "Importuj PNG",
         "search_tiles": "Szukaj / filtr ID...",
         "stamp_no_pattern": "Stempel: najpierw zaznacz wzór, przeciągając po mapie PRAWYM przyciskiem myszy",
-        "stamp_pattern_empty": "Stempel: zaznaczony obszar aktywnej warstwy jest pusty - wybierz warstwę, na której są kafelki",
+        "stamp_pattern_empty": "Stempel: na warstwie „{layer}” w tym miejscu nie ma kafelków. W panelu Warstwy kliknij warstwę, na której malowałeś (np. Teren), i zaznacz wzór jeszcze raz",
         "stamp_pattern_saved": "Stempel: wzór zapisany - teraz maluj nim LEWYM przyciskiem myszy"
     },
     "EN": {
@@ -208,7 +208,7 @@ TRANSLATIONS = {
         "import_png": "Import PNG",
         "search_tiles": "Search / filter ID...",
         "stamp_no_pattern": "Stamp: first pick a pattern by dragging over the map with the RIGHT mouse button",
-        "stamp_pattern_empty": "Stamp: the selected area of the active layer is empty - choose the layer that has tiles",
+        "stamp_pattern_empty": "Stamp: layer \"{layer}\" has no tiles here. In the Layers panel click the layer you painted on (e.g. Teren) and pick the pattern again",
         "stamp_pattern_saved": "Stamp: pattern saved - now paint with the LEFT mouse button"
     }
 }
