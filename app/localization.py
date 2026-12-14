@@ -209,15 +209,15 @@ TRANSLATIONS = {
 
 
 class LocalizationManager:
+    """Zwraca teksty interfejsu w wybranym języku. Nowy tekst: dodaj ten sam klucz w "PL" i "EN"."""
+
     def __init__(self, current_lang: str = "PL"):
         self.lang = current_lang
 
     def get(self, key: str, **fmt) -> str:
+        """Np. get("project_saved", path="a.json") -> "Zapisano projekt: a.json".
+        Jeśli klucza brakuje w tłumaczeniach, zwraca sam klucz (od razu widać, czego brakuje)."""
         text = TRANSLATIONS.get(self.lang, {}).get(key, key)
         if fmt:
             text = text.format(**fmt)
         return text
-
-    def set_language(self, lang: str):
-        if lang in TRANSLATIONS:
-            self.lang = lang

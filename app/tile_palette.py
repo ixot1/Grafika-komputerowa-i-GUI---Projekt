@@ -31,7 +31,6 @@ def generate_fallback_tileset(tile_size: int = 32) -> QPixmap:
 
 
 class TilePaletteWidget(QWidget):
-    tile_selected = Signal(int)
     tileset_imported = Signal(str)
     tile_size_changed = Signal(int)
 
@@ -145,10 +144,10 @@ class TilePaletteWidget(QWidget):
                 self.list_widget.addItem(item)
                 tile_id += 1
 
+        # Po wczytaniu nowego tilesetu wybrany jest pierwszy kafelek
         if self.list_widget.count() > 0:
             self.list_widget.setCurrentRow(0)
             self.selected_tile_id = 0
-            self.tile_selected.emit(0)
 
     def filter_tiles(self, text: str):
         for i in range(self.list_widget.count()):
@@ -156,8 +155,8 @@ class TilePaletteWidget(QWidget):
             item.setHidden(text.lower() not in item.text().lower())
 
     def on_item_clicked(self, item: QListWidgetItem):
+        # Płótno odczytuje selected_tile_id przy malowaniu
         self.selected_tile_id = item.data(Qt.ItemDataRole.UserRole)
-        self.tile_selected.emit(self.selected_tile_id)
 
     def get_tile_pixmap(self, tile_id: int) -> Optional[QPixmap]:
         if 0 <= tile_id < len(self.tiles_list):

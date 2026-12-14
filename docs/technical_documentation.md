@@ -52,7 +52,7 @@ Aplikacja jest podzielona na trzy warstwy:
 Typowy przepływ (malowanie ołówkiem):
 
 ```
-mysz -> CanvasView._apply_tile_at()      zmienia model i od razu odświeża jeden kafelek na scenie
+mysz -> CanvasView.paint_tile()          zmienia model i od razu odświeża jeden kafelek na scenie
 puszczenie myszy -> sygnał map_modified(changes)
 MapForgeMainWindow.on_map_modified()     tworzy CommandPaintTiles i wrzuca na QUndoStack
 QUndoStack.indexChanged -> on_undo_index_changed()
@@ -97,6 +97,8 @@ Każda zmiana, którą da się cofnąć, jest komendą `QUndoCommand` z metodami
 
 ### 3.3 Rysowanie mapy (`canvas.py`)
 
+Plik jest podzielony na sekcje: rysowanie sceny, mysz, narzędzia malowania kafelków (`paint_tile`, `fill_rect`, `fill_area`, `paint_stamp`), zaznaczanie obiektów, klawiatura i przybliżanie.
+
 `CanvasView` dziedziczy po `QGraphicsView` i rysuje scenę `QGraphicsScene`:
 
 - każdy niepusty kafelek to `QGraphicsPixmapItem`, każdy obiekt to `QGraphicsRectItem`, a siatka to linie;
@@ -134,6 +136,14 @@ Klawisze `R` (obrót o 90°) i strzałki (przesunięcie o kratkę) obsługuje `k
 - **Minimapa** (`minimap.py`) to drugi `QGraphicsView` pokazujący **tę samą scenę** co płótno, dopasowaną `fitInView`. Nie trzeba więc niczego rysować dwa razy. Czerwona ramka (`drawForeground`) to obszar widoczny na płótnie, a kliknięcie centruje płótno w tym miejscu.
 
 ### 3.5 Okno główne (`main_window.py`)
+
+Metody są pogrupowane w sekcje oznaczone komentarzem `# ====`, w tej samej kolejności co menu:
+budowa okna (`create_panels`, `connect_signals`, `create_menus`), Plik, niezapisane zmiany, Edycja,
+zmiany mapy i obiektów, Widok, Ustawienia i pomoc.
+
+- Nowa pozycja menu to jedna linia: `self.add_menu_action(menu, "klucz_tłumaczenia", self.metoda, "Ctrl+K")`.
+- Nowy panel boczny: `self.add_dock(widget, "klucz_tłumaczenia", Qt.DockWidgetArea.RightDockWidgetArea)`.
+- Lista opcji „jedna z wielu” (motyw, język): `add_choice_actions()`; wybraną wartość metoda odczytuje przez `action.data()`.
 
 - `set_map_model()` podmienia model we wszystkich panelach przy nowym projekcie, otwarciu pliku i imporcie z Tiled. Czyści stos undo, bo stare komendy dotyczą poprzedniego modelu, i wczytuje tileset zapisany w modelu.
 - `current_file_path` to plik, do którego zapisuje „Zapisz”. `None` oznacza, że „Zapisz” działa jak „Zapisz jako…”.

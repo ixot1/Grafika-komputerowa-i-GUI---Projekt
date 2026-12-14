@@ -49,36 +49,12 @@ class PropertiesPanelWidget(QWidget):
         self.txt_name = QLineEdit(map_obj.name)
         self.txt_name.editingFinished.connect(self._on_update_obj)
 
-        self.spn_x = QDoubleSpinBox()
-        self.spn_x.setRange(-9999, 9999)
-        self.spn_x.setValue(map_obj.x)
-        self.spn_x.valueChanged.connect(self._on_update_obj)
-
-        self.spn_y = QDoubleSpinBox()
-        self.spn_y.setRange(-9999, 9999)
-        self.spn_y.setValue(map_obj.y)
-        self.spn_y.valueChanged.connect(self._on_update_obj)
-
-        self.spn_w = QDoubleSpinBox()
-        self.spn_w.setRange(1, 9999)
-        self.spn_w.setValue(map_obj.width)
-        self.spn_w.valueChanged.connect(self._on_update_obj)
-
-        self.spn_h = QDoubleSpinBox()
-        self.spn_h.setRange(1, 9999)
-        self.spn_h.setValue(map_obj.height)
-        self.spn_h.valueChanged.connect(self._on_update_obj)
-
-        self.spn_rot = QDoubleSpinBox()
-        self.spn_rot.setRange(0, 360)
-        self.spn_rot.setValue(map_obj.rotation)
-        self.spn_rot.valueChanged.connect(self._on_update_obj)
-
-        self.spn_scale = QDoubleSpinBox()
-        self.spn_scale.setRange(0.1, 10)
-        self.spn_scale.setSingleStep(0.1)
-        self.spn_scale.setValue(map_obj.scale)
-        self.spn_scale.valueChanged.connect(self._on_update_obj)
+        self.spn_x = self._make_spinbox(map_obj.x, -9999, 9999)
+        self.spn_y = self._make_spinbox(map_obj.y, -9999, 9999)
+        self.spn_w = self._make_spinbox(map_obj.width, 1, 9999)
+        self.spn_h = self._make_spinbox(map_obj.height, 1, 9999)
+        self.spn_rot = self._make_spinbox(map_obj.rotation, 0, 360)
+        self.spn_scale = self._make_spinbox(map_obj.scale, 0.1, 10, step=0.1)
 
         # Lista warstw: wyświetlamy nazwę, a w danych elementu trzymamy id warstwy
         self.cmb_layer = QComboBox()
@@ -100,6 +76,15 @@ class PropertiesPanelWidget(QWidget):
         self.form_layout.addRow(self.loc.get("prop_scale"), self.spn_scale)
         self.form_layout.addRow(self.loc.get("prop_layer"), self.cmb_layer)
         self.form_layout.addRow(self.loc.get("prop_visible"), self.chk_vis)
+
+    def _make_spinbox(self, value: float, minimum: float, maximum: float, step: float = 1.0) -> QDoubleSpinBox:
+        """Tworzy pole liczbowe z zakresem i wartością; każda zmiana zapisuje się w obiekcie."""
+        spinbox = QDoubleSpinBox()
+        spinbox.setRange(minimum, maximum)
+        spinbox.setSingleStep(step)
+        spinbox.setValue(value)
+        spinbox.valueChanged.connect(self._on_update_obj)
+        return spinbox
 
     def _clear_form(self):
         while self.form_layout.count():

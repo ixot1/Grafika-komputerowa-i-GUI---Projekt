@@ -196,19 +196,6 @@ class MapModel:
                 return o
         return None
 
-    def resize_map(self, new_width: int, new_height: int, new_tile_size: int):
-        old_w, old_h = self.width, self.height
-        self.width = new_width
-        self.height = new_height
-        self.tile_size = new_tile_size
-
-        for layer_id in list(self.grid_data.keys()):
-            new_grid = [[-1 for _ in range(new_width)] for _ in range(new_height)]
-            for gy in range(min(old_h, new_height)):
-                for gx in range(min(old_w, new_width)):
-                    new_grid[gy][gx] = self.grid_data[layer_id][gy][gx]
-            self.grid_data[layer_id] = new_grid
-
     def flood_fill(self, layer_id: str, start_gx: int, start_gy: int, fill_tile_id: int) -> List[tuple[int, int, int]]:
         if not self.is_valid_coord(start_gx, start_gy):
             return []

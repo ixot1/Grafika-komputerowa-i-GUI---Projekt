@@ -26,80 +26,88 @@ AUTHORS = ["Jakub Włodarski"]
 
 
 class MapForgeMainWindow(QMainWindow):
+    """Główne okno: tworzy panele i menu oraz łączy je ze sobą przez sygnały.
+    Metody są pogrupowane w sekcje tak jak menu: Plik, Edycja, Widok, Ustawienia."""
+
     def __init__(self):
         super().__init__()
         self.settings = load_settings()
         self.loc = LocalizationManager(self.settings.get("language", "PL"))
         self.undo_stack = QUndoStack(self)
-
+        self.tool_manager = ToolManager()
         self.map_model = MapModel()
+
         # Ścieżka pliku, do którego zapisuje "Zapisz" (None = projekt jeszcze niezapisany)
         self.current_file_path = None
         # True, gdy są zmiany, których nie zapisano do pliku (wtedy w tytule jest "*")
         self.is_modified = False
-        self.tool_manager = ToolManager()
+        # Skopiowane obiekty (Kopiuj/Wklej)
+        self.object_clipboard = []
+        # True na chwilę, gdy wrzucamy na stos namalowane kafelki (patrz on_map_modified)
+        self.skip_redraw_on_push = False
 
-        self.init_ui()
+        self.resize(1280, 800)
+        self.create_panels()
+        self.connect_signals()
+        self.create_menus()
         self.update_window_title()
         apply_theme(QApplication.instance(), self.settings.get("theme", "dark"))
 
-    def init_ui(self):
-        self.resize(1280, 800)
+    # ================================================================
+    # Budowa okna: panele, sygnały, menu
+    # ================================================================
 
+    def create_panels(self):
         self.palette_widget = TilePaletteWidget(self.loc, self)
 
         self.canvas_view = CanvasView(self.map_model, self.tool_manager, self.palette_widget, self)
         self.setCentralWidget(self.canvas_view)
-
-        self.canvas_view.cursor_moved.connect(self.on_cursor_moved)
-        self.canvas_view.zoom_changed.connect(self.on_zoom_changed)
-        self.canvas_view.map_modified.connect(self.on_map_modified)
-        self.canvas_view.object_selected.connect(self.on_object_selected)
-        self.canvas_view.object_moved.connect(self.on_object_moved)
-        self.canvas_view.add_object_requested.connect(self.on_add_object_requested)
-        self.canvas_view.selection_transform_requested.connect(self.on_transform_selected)
-        # Skopiowane obiekty (Kopiuj/Wklej)
-        self.object_clipboard = []
-
-        self.palette_widget.tileset_imported.connect(self.on_tileset_imported)
-        self.palette_widget.tile_size_changed.connect(self.on_tile_size_changed)
 
         self.toolbar = EditorToolBar(self.tool_manager, self.loc, self)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
 
         self.status_bar = EditorStatusBar(self.loc, self)
         self.setStatusBar(self.status_bar)
-        self.toolbar.tool_changed.connect(self.status_bar.update_tool)
-
-        self.dock_palette = QDockWidget(self.loc.get("tileset_palette"), self)
-        self.dock_palette.setWidget(self.palette_widget)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock_palette)
 
         self.properties_widget = PropertiesPanelWidget(self.map_model, self.loc, self)
-        self.dock_props = QDockWidget(self.loc.get("properties"), self)
-        self.dock_props.setWidget(self.properties_widget)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_props)
-
         self.layers_widget = LayersPanelWidget(self.map_model, self.loc, self)
-        self.dock_layers = QDockWidget(self.loc.get("layer_manager"), self)
-        self.dock_layers.setWidget(self.layers_widget)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock_layers)
-
         self.minimap = MinimapView(self.canvas_view, self)
-        self.dock_minimap = QDockWidget(self.loc.get("minimap"), self)
-        self.dock_minimap.setWidget(self.minimap)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock_minimap)
-        self.dock_minimap.setVisible(self.settings.get("minimap_visible", True))
 
+        # Panele boczne (można je przeciągać i zamykać)
+        self.add_dock(self.palette_widget, "tileset_palette", Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.dock_minimap = self.add_dock(self.minimap, "minimap", Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.dock_minimap.setVisible(self.settings.get("minimap_visible", True))
+        self.add_dock(self.properties_widget, "properties", Qt.DockWidgetArea.RightDockWidgetArea)
+        self.add_dock(self.layers_widget, "layer_manager", Qt.DockWidgetArea.RightDockWidgetArea)
+
+    def add_dock(self, widget, title_key: str, area) -> QDockWidget:
+        """Wstawia widget jako panel boczny z tytułem z tłumaczeń."""
+        dock = QDockWidget(self.loc.get(title_key), self)
+        dock.setWidget(widget)
+        self.addDockWidget(area, dock)
+        return dock
+
+    def connect_signals(self):
+        # Płótno -> okno główne
+        self.canvas_view.cursor_moved.connect(self.status_bar.update_coords)
+        self.canvas_view.zoom_changed.connect(self.status_bar.update_zoom)
+        self.canvas_view.map_modified.connect(self.on_map_modified)
+        self.canvas_view.object_selected.connect(self.on_object_selected)
+        self.canvas_view.object_moved.connect(self.on_object_moved)
+        self.canvas_view.add_object_requested.connect(self.on_add_object_requested)
+        self.canvas_view.selection_transform_requested.connect(self.on_transform_selected)
+
+        # Panele -> okno główne
+        self.toolbar.tool_changed.connect(self.status_bar.update_tool)
+        self.palette_widget.tileset_imported.connect(self.on_tileset_imported)
+        self.palette_widget.tile_size_changed.connect(self.on_tile_size_changed)
         self.layers_widget.layer_changed.connect(self.on_panel_changed)
         self.properties_widget.property_changed.connect(self.on_panel_changed)
-        # Po cofnięciu/ponowieniu model się zmienia, więc trzeba przerysować mapę
-        self.skip_redraw_on_push = False
+
+        # Po każdej zmianie na stosie cofania (nowa zmiana, Ctrl+Z, Ctrl+Y) odświeżamy widok
         self.undo_stack.indexChanged.connect(self.on_undo_index_changed)
 
-        self.create_menus()
-
-    def add_menu_action(self, menu, loc_key: str, slot, shortcut: str = ""):
+    def add_menu_action(self, menu, loc_key: str, slot, shortcut: str = "") -> QAction:
         """Tworzy pozycję menu z tekstem z tłumaczeń, podpina ją pod funkcję slot i dodaje skrót."""
         act = QAction(self.loc.get(loc_key), self)
         if shortcut:
@@ -111,6 +119,7 @@ class MapForgeMainWindow(QMainWindow):
     def create_menus(self):
         mb = self.menuBar()
 
+        # --- Plik ---
         menu_file = mb.addMenu(self.loc.get("file"))
         self.add_menu_action(menu_file, "new_project", self.on_new_project, "Ctrl+N")
         self.add_menu_action(menu_file, "open_project", self.on_open_project, "Ctrl+O")
@@ -123,243 +132,71 @@ class MapForgeMainWindow(QMainWindow):
         menu_file.addSeparator()
         self.add_menu_action(menu_file, "exit", self.close)
 
+        # --- Edycja ---
         menu_edit = mb.addMenu(self.loc.get("edit"))
+        # Cofnij/Ponów to gotowe akcje ze stosu cofania (same się wyszarzają, gdy nie ma czego cofnąć)
         act_undo = self.undo_stack.createUndoAction(self, self.loc.get("undo"))
         act_undo.setShortcut(QKeySequence("Ctrl+Z"))
         menu_edit.addAction(act_undo)
-
         act_redo = self.undo_stack.createRedoAction(self, self.loc.get("redo"))
         act_redo.setShortcut(QKeySequence("Ctrl+Y"))
         menu_edit.addAction(act_redo)
-
         menu_edit.addSeparator()
         self.add_menu_action(menu_edit, "copy", self.on_copy, "Ctrl+C")
         self.add_menu_action(menu_edit, "paste", self.on_paste, "Ctrl+V")
         self.add_menu_action(menu_edit, "delete", self.on_delete_selected, "Del")
         self.add_menu_action(menu_edit, "select_all", self.on_select_all, "Ctrl+A")
 
+        # --- Widok ---
         menu_view = mb.addMenu(self.loc.get("view"))
         act_zoom_in = self.add_menu_action(menu_view, "zoom_in", self.canvas_view.zoom_in)
         # Ctrl+= działa na klawiaturze bez wciskania Shift (ten sam klawisz co "+")
         act_zoom_in.setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
         self.add_menu_action(menu_view, "zoom_out", self.canvas_view.zoom_out, "Ctrl+-")
         self.add_menu_action(menu_view, "fit_window", self.canvas_view.fit_map, "Ctrl+0")
-
         menu_view.addSeparator()
         # Pozycje z "ptaszkiem": po kliknięciu funkcja dostaje True (zaznaczone) albo False
         act_grid = self.add_menu_action(menu_view, "toggle_grid", self.on_toggle_grid)
         act_grid.setCheckable(True)
         act_grid.setChecked(True)
-
         # Gotowa akcja z panelu: zaznaczona, gdy panel jest widoczny; klik pokazuje/ukrywa minimapę
         act_minimap = self.dock_minimap.toggleViewAction()
         act_minimap.setText(self.loc.get("toggle_minimap"))
         act_minimap.toggled.connect(self.on_minimap_toggled)
         menu_view.addAction(act_minimap)
-
         act_snap = self.add_menu_action(menu_view, "snap_to_grid", self.on_toggle_snap)
         act_snap.setCheckable(True)
 
+        # --- Ustawienia ---
         menu_settings = mb.addMenu(self.loc.get("settings"))
         menu_theme = menu_settings.addMenu(self.loc.get("theme"))
-        # QActionGroup sprawia, że zaznaczona może być tylko jedna opcja naraz.
-        # Każda akcja trzyma w setData nazwę swojego motywu, a grupa po kliknięciu
-        # wywołuje on_theme_selected z klikniętą akcją.
-        theme_group = QActionGroup(self)
-        theme_group.triggered.connect(self.on_theme_selected)
-        for theme_name, loc_key in [("dark", "theme_dark"), ("light", "theme_light"), ("contrast", "theme_contrast")]:
-            act = QAction(self.loc.get(loc_key), self)
-            act.setCheckable(True)
-            act.setChecked(self.settings.get("theme") == theme_name)
-            act.setData(theme_name)
-            theme_group.addAction(act)
-            menu_theme.addAction(act)
-
+        themes = [("dark", "theme_dark"), ("light", "theme_light"), ("contrast", "theme_contrast")]
+        self.add_choice_actions(menu_theme, themes, self.settings.get("theme"), self.on_theme_selected)
         menu_language = menu_settings.addMenu(self.loc.get("language"))
-        language_group = QActionGroup(self)
-        language_group.triggered.connect(self.on_language_selected)
-        for lang, loc_key in [("PL", "lang_pl"), ("EN", "lang_en")]:
-            act = QAction(self.loc.get(loc_key), self)
-            act.setCheckable(True)
-            act.setChecked(self.loc.lang == lang)
-            act.setData(lang)
-            language_group.addAction(act)
-            menu_language.addAction(act)
+        languages = [("PL", "lang_pl"), ("EN", "lang_en")]
+        self.add_choice_actions(menu_language, languages, self.loc.lang, self.on_language_selected)
 
+        # --- Pomoc ---
         menu_help = mb.addMenu(self.loc.get("help"))
         self.add_menu_action(menu_help, "about", self.on_about)
 
-    def on_cursor_moved(self, gx: int, gy: int):
-        self.status_bar.update_coords(gx, gy)
+    def add_choice_actions(self, menu, choices: list, current_value: str, slot):
+        """Dodaje do menu listę opcji, z których zaznaczona może być tylko jedna (np. motywy).
+        choices to lista par (wartość, klucz tłumaczenia). Po kliknięciu slot dostaje klikniętą akcję,
+        a jej wartość odczytuje przez action.data()."""
+        group = QActionGroup(self)
+        group.triggered.connect(slot)
+        for value, loc_key in choices:
+            act = QAction(self.loc.get(loc_key), self)
+            act.setCheckable(True)
+            act.setChecked(value == current_value)
+            act.setData(value)
+            group.addAction(act)
+            menu.addAction(act)
 
-    def on_zoom_changed(self, zoom: int):
-        self.status_bar.update_zoom(zoom)
-
-    def on_panel_changed(self):
-        """Coś zmieniono w panelu warstw lub właściwości: przerysowujemy mapę i oznaczamy zmiany."""
-        self.canvas_view.redraw_scene()
-        self.set_modified(True)
-
-    def on_map_modified(self, changes: list):
-        cmd = CommandPaintTiles(self.map_model, self.map_model.active_layer_id, changes)
-        # Płótno już samo zaktualizowało namalowane kafelki, więc przy push() nie przebudowujemy sceny
-        self.skip_redraw_on_push = True
-        self.undo_stack.push(cmd)
-        self.skip_redraw_on_push = False
-
-    def on_undo_index_changed(self):
-        self.set_modified(True)
-        if not self.skip_redraw_on_push:
-            self.canvas_view.redraw_scene()
-        # Jeśli pokazywany obiekt zniknął z mapy (usunięcie, cofnięcie dodania), pokazujemy właściwości mapy
-        current = self.properties_widget.current_object
-        if current is not None and current not in self.map_model.objects:
-            self.properties_widget.show_map_properties()
-
-    def on_add_object_requested(self, x: float, y: float):
-        """Narzędzie Dodawanie obiektu kliknęło w punkt (x, y) - tworzymy tam nowy obiekt."""
-        map_obj = MapObject(name=self.loc.get("object"), x=x, y=y, layer_id=self.map_model.active_layer_id)
-        self.undo_stack.push(CommandAddObject(self.map_model, map_obj))
-        self.canvas_view.select_objects([map_obj.id])
-
-    def on_delete_selected(self):
-        obj_ids = self.canvas_view.selected_object_ids()
-        if not obj_ids:
-            return
-        # Makro łączy usunięcie kilku obiektów w jeden krok cofania
-        self.undo_stack.beginMacro(self.loc.get("delete"))
-        for obj_id in obj_ids:
-            map_obj = self.map_model.get_object_by_id(obj_id)
-            if map_obj:
-                self.undo_stack.push(CommandRemoveObject(self.map_model, map_obj))
-        self.undo_stack.endMacro()
-
-    def on_copy(self):
-        self.object_clipboard = []
-        for obj_id in self.canvas_view.selected_object_ids():
-            map_obj = self.map_model.get_object_by_id(obj_id)
-            if map_obj:
-                # Zapisujemy kopię, żeby późniejsze zmiany oryginału nie zmieniały schowka
-                self.object_clipboard.append(map_obj.duplicate())
-
-    def on_paste(self):
-        if not self.object_clipboard:
-            return
-        # Wklejone obiekty przesuwamy o jeden kafelek, żeby nie leżały dokładnie na oryginałach
-        ts = self.map_model.tile_size
-        pasted = [obj.duplicate(ts, ts) for obj in self.object_clipboard]
-        self.undo_stack.beginMacro(self.loc.get("paste"))
-        for map_obj in pasted:
-            self.undo_stack.push(CommandAddObject(self.map_model, map_obj))
-        self.undo_stack.endMacro()
-        self.canvas_view.select_objects([obj.id for obj in pasted])
-
-    def on_transform_selected(self, dx: float, dy: float, d_rotation: float):
-        """Przesuwa i/lub obraca zaznaczone obiekty (klawisze strzałek i R)."""
-        obj_ids = self.canvas_view.selected_object_ids()
-        if not obj_ids:
-            return
-        self.undo_stack.beginMacro(self.loc.get("modify_objects"))
-        for obj_id in obj_ids:
-            map_obj = self.map_model.get_object_by_id(obj_id)
-            if map_obj is None:
-                continue
-            old_props = {"x": map_obj.x, "y": map_obj.y, "rotation": map_obj.rotation}
-            new_props = {"x": map_obj.x + dx, "y": map_obj.y + dy, "rotation": (map_obj.rotation + d_rotation) % 360}
-            self.undo_stack.push(CommandModifyObjectProps(self.map_model, obj_id, old_props, new_props))
-        self.undo_stack.endMacro()
-        # Odświeżamy pola w panelu, jeśli pokazuje jeden ze zmienionych obiektów
-        current = self.properties_widget.current_object
-        if current is not None and current.id in obj_ids:
-            self.properties_widget.show_object_properties(current)
-
-    def on_select_all(self):
-        self.canvas_view.select_objects([obj.id for obj in self.map_model.objects])
-
-    def set_modified(self, modified: bool):
-        self.is_modified = modified
-        self.update_window_title()
-
-    def update_window_title(self):
-        if self.current_file_path:
-            name = os.path.basename(self.current_file_path)
-        else:
-            name = self.loc.get("untitled")
-        star = "*" if self.is_modified else ""
-        self.setWindowTitle(f"{star}{name} — {self.loc.get('app_title')}")
-
-    def maybe_save(self) -> bool:
-        """Pyta, czy zapisać zmiany. Zwraca False, jeśli użytkownik anulował dalszą akcję."""
-        if not self.is_modified:
-            return True
-        answer = QMessageBox.question(
-            self, self.loc.get("app_title"), self.loc.get("unsaved_changes"),
-            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
-        )
-        if answer == QMessageBox.StandardButton.Save:
-            return self.on_save_project()
-        return answer == QMessageBox.StandardButton.Discard
-
-    def closeEvent(self, event):
-        if self.maybe_save():
-            event.accept()
-        else:
-            event.ignore()
-
-    def on_object_selected(self, map_obj):
-        # None oznacza, że nic nie jest zaznaczone - wtedy pokazujemy właściwości mapy
-        if map_obj is None:
-            self.properties_widget.show_map_properties()
-        else:
-            self.properties_widget.show_object_properties(map_obj)
-
-    def on_object_moved(self, obj_id: str, new_x: float, new_y: float):
-        map_obj = self.map_model.get_object_by_id(obj_id)
-        if map_obj is None:
-            return
-        old_props = {"x": map_obj.x, "y": map_obj.y}
-        new_props = {"x": new_x, "y": new_y}
-        # push() od razu wykonuje redo(), więc nowa pozycja trafia do modelu
-        self.undo_stack.push(CommandModifyObjectProps(self.map_model, obj_id, old_props, new_props))
-        # Odświeżamy pola X/Y, jeśli panel pokazuje właśnie ten obiekt
-        if self.properties_widget.current_object is map_obj:
-            self.properties_widget.show_object_properties(map_obj)
-
-    def on_theme_selected(self, action: QAction):
-        theme_name = action.data()
-        apply_theme(QApplication.instance(), theme_name)
-        self.settings["theme"] = theme_name
-        save_settings(self.settings)
-
-    def on_language_selected(self, action: QAction):
-        lang = action.data()
-        if lang == self.loc.lang:
-            return
-        self.settings["language"] = lang
-        save_settings(self.settings)
-        # Teksty interfejsu są ustawiane przy starcie, więc nowy język działa po ponownym uruchomieniu.
-        # Komunikat pokazujemy już w wybranym języku.
-        new_loc = LocalizationManager(lang)
-        QMessageBox.information(self, new_loc.get("language"), new_loc.get("restart_required"))
-
-    def on_about(self):
-        text = (
-            f"<h3>MapForge 2D</h3>"
-            f"<p>{self.loc.get('about_description')}</p>"
-            f"<p><b>{self.loc.get('authors')}:</b><br>{'<br>'.join(AUTHORS)}</p>"
-        )
-        QMessageBox.about(self, self.loc.get("about"), text)
-
-    def on_minimap_toggled(self, visible: bool):
-        self.settings["minimap_visible"] = visible
-        save_settings(self.settings)
-
-    def on_toggle_grid(self, checked: bool):
-        self.canvas_view.grid_visible = checked
-        self.canvas_view.redraw_scene()
-
-    def on_toggle_snap(self, checked: bool):
-        self.canvas_view.snap_to_grid = checked
+    # ================================================================
+    # Plik: nowy, otwórz, zapisz, import, eksport
+    # ================================================================
 
     def on_new_project(self):
         if not self.maybe_save():
@@ -376,6 +213,65 @@ class MapForgeMainWindow(QMainWindow):
         new_model = MapModel(width=w, height=h, tile_size=self.palette_widget.tile_size)
         new_model.tileset_path = self.palette_widget.tileset_path
         self.set_map_model(new_model)
+
+    def on_open_project(self):
+        if not self.maybe_save():
+            return
+        path, _ = QFileDialog.getOpenFileName(self, self.loc.get("open_project"), "", "JSON MapForge (*.json)")
+        if not path:
+            return
+        try:
+            self.set_map_model(load_project_from_json(path), path)
+        except Exception as e:
+            QMessageBox.critical(self, self.loc.get("error"), self.loc.get("load_failed", error=e))
+
+    def on_save_project(self) -> bool:
+        """Zapisuje do bieżącego pliku. Zwraca True, jeśli projekt został zapisany."""
+        if self.current_file_path is None:
+            return self.on_save_project_as()
+        return self.save_to_file(self.current_file_path)
+
+    def on_save_project_as(self) -> bool:
+        path, _ = QFileDialog.getSaveFileName(self, self.loc.get("save_as"), "", "JSON MapForge (*.json)")
+        if not path:
+            return False
+        return self.save_to_file(path)
+
+    def save_to_file(self, path: str) -> bool:
+        if not save_project_to_json(self.map_model, path):
+            QMessageBox.critical(self, self.loc.get("error"), self.loc.get("save_failed", path=path))
+            return False
+        self.current_file_path = path
+        self.set_modified(False)
+        self.status_bar.showMessage(self.loc.get("project_saved", path=path), 3000)
+        return True
+
+    def on_import_tiled(self):
+        if not self.maybe_save():
+            return
+        path, _ = QFileDialog.getOpenFileName(self, self.loc.get("import_tiled"), "", "Tiled (*.tmj *.json)")
+        if not path:
+            return
+        try:
+            model, warnings = import_tiled_tmj(path)
+        except Exception as e:
+            QMessageBox.critical(self, self.loc.get("error"), str(e))
+            return
+        self.set_map_model(model)
+        if warnings:
+            lines = [self.loc.get("tiled_warn_header")]
+            for key in warnings:
+                lines.append(f"• {self.loc.get(key)}")
+            QMessageBox.warning(self, self.loc.get("warning"), "\n".join(lines))
+
+    def on_export_png(self):
+        path, _ = QFileDialog.getSaveFileName(self, self.loc.get("export_png"), "", "PNG (*.png)")
+        if not path:
+            return
+        if export_map_to_png(self.map_model, self.palette_widget, path):
+            QMessageBox.information(self, self.loc.get("export_png"), self.loc.get("export_done"))
+        else:
+            QMessageBox.critical(self, self.loc.get("error"), self.loc.get("export_failed", path=path))
 
     def set_map_model(self, map_model: MapModel, file_path=None):
         """Podmienia model mapy we wszystkich panelach (nowy projekt, otwarcie, import)."""
@@ -421,57 +317,193 @@ class MapForgeMainWindow(QMainWindow):
         self.status_bar.update_map_size(self.map_model.width, self.map_model.height, size)
         self.set_modified(True)
 
-    def on_save_project(self) -> bool:
-        """Zapisuje do bieżącego pliku. Zwraca True, jeśli projekt został zapisany."""
-        if self.current_file_path is None:
-            return self.on_save_project_as()
-        return self.save_to_file(self.current_file_path)
+    # ================================================================
+    # Niezapisane zmiany: gwiazdka w tytule i pytanie "Zapisać zmiany?"
+    # ================================================================
 
-    def on_save_project_as(self) -> bool:
-        path, _ = QFileDialog.getSaveFileName(self, self.loc.get("save_as"), "", "JSON MapForge (*.json)")
-        if not path:
-            return False
-        return self.save_to_file(path)
+    def set_modified(self, modified: bool):
+        self.is_modified = modified
+        self.update_window_title()
 
-    def save_to_file(self, path: str) -> bool:
-        if not save_project_to_json(self.map_model, path):
-            QMessageBox.critical(self, self.loc.get("error"), self.loc.get("save_failed", path=path))
-            return False
-        self.current_file_path = path
-        self.set_modified(False)
-        self.status_bar.showMessage(self.loc.get("project_saved", path=path), 3000)
-        return True
-
-    def on_open_project(self):
-        if not self.maybe_save():
-            return
-        path, _ = QFileDialog.getOpenFileName(self, self.loc.get("open_project"), "", "JSON MapForge (*.json)")
-        if path:
-            try:
-                self.set_map_model(load_project_from_json(path), path)
-            except Exception as e:
-                QMessageBox.critical(self, self.loc.get("error"), self.loc.get("load_failed", error=e))
-
-    def on_export_png(self):
-        path, _ = QFileDialog.getSaveFileName(self, self.loc.get("export_png"), "", "PNG (*.png)")
-        if not path:
-            return
-        if export_map_to_png(self.map_model, self.palette_widget, path):
-            QMessageBox.information(self, self.loc.get("export_png"), self.loc.get("export_done"))
+    def update_window_title(self):
+        if self.current_file_path:
+            name = os.path.basename(self.current_file_path)
         else:
-            QMessageBox.critical(self, self.loc.get("error"), self.loc.get("export_failed", path=path))
+            name = self.loc.get("untitled")
+        star = "*" if self.is_modified else ""
+        self.setWindowTitle(f"{star}{name} — {self.loc.get('app_title')}")
 
-    def on_import_tiled(self):
-        if not self.maybe_save():
+    def maybe_save(self) -> bool:
+        """Pyta, czy zapisać zmiany. Zwraca False, jeśli użytkownik anulował dalszą akcję."""
+        if not self.is_modified:
+            return True
+        answer = QMessageBox.question(
+            self, self.loc.get("app_title"), self.loc.get("unsaved_changes"),
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
+        )
+        if answer == QMessageBox.StandardButton.Save:
+            return self.on_save_project()
+        return answer == QMessageBox.StandardButton.Discard
+
+    def closeEvent(self, event):
+        # Qt wywołuje tę metodę przy zamykaniu okna; event.ignore() przerywa zamykanie
+        if self.maybe_save():
+            event.accept()
+        else:
+            event.ignore()
+
+    # ================================================================
+    # Edycja: kopiuj, wklej, usuń, zaznacz wszystko
+    # ================================================================
+
+    def on_copy(self):
+        self.object_clipboard = []
+        for obj_id in self.canvas_view.selected_object_ids():
+            map_obj = self.map_model.get_object_by_id(obj_id)
+            if map_obj:
+                # Zapisujemy kopię, żeby późniejsze zmiany oryginału nie zmieniały schowka
+                self.object_clipboard.append(map_obj.duplicate())
+
+    def on_paste(self):
+        if not self.object_clipboard:
             return
-        path, _ = QFileDialog.getOpenFileName(self, self.loc.get("import_tiled"), "", "Tiled (*.tmj *.json)")
-        if path:
-            try:
-                model, warnings = import_tiled_tmj(path)
-            except Exception as e:
-                QMessageBox.critical(self, self.loc.get("error"), str(e))
-                return
-            self.set_map_model(model)
-            if warnings:
-                lines = [self.loc.get("tiled_warn_header")] + [f"• {self.loc.get(key)}" for key in warnings]
-                QMessageBox.warning(self, self.loc.get("warning"), "\n".join(lines))
+        # Wklejone obiekty przesuwamy o jeden kafelek, żeby nie leżały dokładnie na oryginałach
+        ts = self.map_model.tile_size
+        pasted = [obj.duplicate(ts, ts) for obj in self.object_clipboard]
+        # Makro łączy kilka komend w jeden krok cofania
+        self.undo_stack.beginMacro(self.loc.get("paste"))
+        for map_obj in pasted:
+            self.undo_stack.push(CommandAddObject(self.map_model, map_obj))
+        self.undo_stack.endMacro()
+        self.canvas_view.select_objects([obj.id for obj in pasted])
+
+    def on_delete_selected(self):
+        obj_ids = self.canvas_view.selected_object_ids()
+        if not obj_ids:
+            return
+        self.undo_stack.beginMacro(self.loc.get("delete"))
+        for obj_id in obj_ids:
+            map_obj = self.map_model.get_object_by_id(obj_id)
+            if map_obj:
+                self.undo_stack.push(CommandRemoveObject(self.map_model, map_obj))
+        self.undo_stack.endMacro()
+
+    def on_select_all(self):
+        self.canvas_view.select_objects([obj.id for obj in self.map_model.objects])
+
+    # ================================================================
+    # Zmiany mapy i obiektów (sygnały z płótna i paneli)
+    # ================================================================
+
+    def on_map_modified(self, changes: list):
+        """Płótno skończyło malowanie - zapisujemy zmiany kafelków jako jeden krok cofania."""
+        cmd = CommandPaintTiles(self.map_model, self.map_model.active_layer_id, changes)
+        # Płótno już samo zaktualizowało namalowane kafelki, więc przy push() nie przebudowujemy sceny
+        self.skip_redraw_on_push = True
+        self.undo_stack.push(cmd)
+        self.skip_redraw_on_push = False
+
+    def on_undo_index_changed(self):
+        self.set_modified(True)
+        if not self.skip_redraw_on_push:
+            self.canvas_view.redraw_scene()
+        # Jeśli pokazywany obiekt zniknął z mapy (usunięcie, cofnięcie dodania), pokazujemy właściwości mapy
+        current = self.properties_widget.current_object
+        if current is not None and current not in self.map_model.objects:
+            self.properties_widget.show_map_properties()
+
+    def on_panel_changed(self):
+        """Coś zmieniono w panelu warstw lub właściwości: przerysowujemy mapę i oznaczamy zmiany."""
+        self.canvas_view.redraw_scene()
+        self.set_modified(True)
+
+    def on_add_object_requested(self, x: float, y: float):
+        """Narzędzie Dodawanie obiektu kliknęło w punkt (x, y) - tworzymy tam nowy obiekt."""
+        map_obj = MapObject(name=self.loc.get("object"), x=x, y=y, layer_id=self.map_model.active_layer_id)
+        self.undo_stack.push(CommandAddObject(self.map_model, map_obj))
+        self.canvas_view.select_objects([map_obj.id])
+
+    def on_object_selected(self, map_obj):
+        # None oznacza, że nic nie jest zaznaczone - wtedy pokazujemy właściwości mapy
+        if map_obj is None:
+            self.properties_widget.show_map_properties()
+        else:
+            self.properties_widget.show_object_properties(map_obj)
+
+    def on_object_moved(self, obj_id: str, new_x: float, new_y: float):
+        """Obiekt został przeciągnięty myszą - zapisujemy nową pozycję w modelu (z cofaniem)."""
+        map_obj = self.map_model.get_object_by_id(obj_id)
+        if map_obj is None:
+            return
+        old_props = {"x": map_obj.x, "y": map_obj.y}
+        new_props = {"x": new_x, "y": new_y}
+        # push() od razu wykonuje redo(), więc nowa pozycja trafia do modelu
+        self.undo_stack.push(CommandModifyObjectProps(self.map_model, obj_id, old_props, new_props))
+        self.refresh_properties_panel([obj_id])
+
+    def on_transform_selected(self, dx: float, dy: float, d_rotation: float):
+        """Przesuwa i/lub obraca zaznaczone obiekty (klawisze strzałek i R)."""
+        obj_ids = self.canvas_view.selected_object_ids()
+        if not obj_ids:
+            return
+        self.undo_stack.beginMacro(self.loc.get("modify_objects"))
+        for obj_id in obj_ids:
+            map_obj = self.map_model.get_object_by_id(obj_id)
+            if map_obj is None:
+                continue
+            old_props = {"x": map_obj.x, "y": map_obj.y, "rotation": map_obj.rotation}
+            new_props = {"x": map_obj.x + dx, "y": map_obj.y + dy, "rotation": (map_obj.rotation + d_rotation) % 360}
+            self.undo_stack.push(CommandModifyObjectProps(self.map_model, obj_id, old_props, new_props))
+        self.undo_stack.endMacro()
+        self.refresh_properties_panel(obj_ids)
+
+    def refresh_properties_panel(self, changed_ids: list):
+        """Odświeża pola panelu właściwości, jeśli pokazuje on jeden ze zmienionych obiektów."""
+        current = self.properties_widget.current_object
+        if current is not None and current.id in changed_ids:
+            self.properties_widget.show_object_properties(current)
+
+    # ================================================================
+    # Widok: siatka, przyciąganie, minimapa
+    # ================================================================
+
+    def on_toggle_grid(self, checked: bool):
+        self.canvas_view.grid_visible = checked
+        self.canvas_view.redraw_scene()
+
+    def on_toggle_snap(self, checked: bool):
+        self.canvas_view.snap_to_grid = checked
+
+    def on_minimap_toggled(self, visible: bool):
+        self.settings["minimap_visible"] = visible
+        save_settings(self.settings)
+
+    # ================================================================
+    # Ustawienia i pomoc
+    # ================================================================
+
+    def on_theme_selected(self, action: QAction):
+        theme_name = action.data()
+        apply_theme(QApplication.instance(), theme_name)
+        self.settings["theme"] = theme_name
+        save_settings(self.settings)
+
+    def on_language_selected(self, action: QAction):
+        lang = action.data()
+        if lang == self.loc.lang:
+            return
+        self.settings["language"] = lang
+        save_settings(self.settings)
+        # Teksty interfejsu są ustawiane przy starcie, więc nowy język działa po ponownym uruchomieniu.
+        # Komunikat pokazujemy już w wybranym języku.
+        new_loc = LocalizationManager(lang)
+        QMessageBox.information(self, new_loc.get("language"), new_loc.get("restart_required"))
+
+    def on_about(self):
+        authors = "<br>".join(AUTHORS)
+        text = (
+            f"<h3>MapForge 2D</h3>"
+            f"<p>{self.loc.get('about_description')}</p>"
+            f"<p><b>{self.loc.get('authors')}:</b><br>{authors}</p>"
+        )
+        QMessageBox.about(self, self.loc.get("about"), text)
